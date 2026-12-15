@@ -1,7 +1,9 @@
 {
-  "version": "1.6.0",
+  "version": "1.7.0",
   "repo": "manhquang123123/bai-text-wp",
   "highlights": [
-    "Cào bài Page: kho via (mỗi via 1 luồng, tắt/bật, proxy riêng), nạp cookie, các tick tắt load ảnh/video/font, chạy ẩn, dọn DOM cũ, số Page chạy cùng lúc, tự gia hạn phiên."
+    "Bình luận theo từng site (thị trường): comment link bài WP hẹn giờ ngẫu nhiên hoặc gắn sớm khi bài có tương tác (kiểm tra bằng token Page), comment câu tương tác, chèn chữ cuối bài Facebook, dịch mẫu bằng Muse.",
+    "Prompt Muse có {language}; đăng chung nhiều Page khác thị trường thì Muse viết lại caption và bài WP riêng cho từng thị trường.",
+    "Cào bài Page: kho via, tự gia hạn phiên, chạy ẩn, nhiều luồng."
   ]
 }
