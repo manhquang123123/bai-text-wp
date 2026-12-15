@@ -695,6 +695,8 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError("link site phải bắt đầu bằng http:// hoặc https://")
         if data.get("status") not in ("publish", "draft", "pending"):
             raise ApiError("trạng thái bài WordPress không hợp lệ")
+        if len(str(data.get("language") or "")) > 60:
+            raise ApiError("tên ngôn ngữ quá dài")
         self._ok(id=db.save_wp_site(data, int(site_id or 0)))
 
     def _groups(self, method, group_id, query, data):

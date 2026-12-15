@@ -140,20 +140,34 @@ def approve(item_id):
 
 # ---------------- Viết bài WordPress bằng Muse ----------------
 
-def _build_prompt(caption):
+def _lang_rule(language):
+    return (f"\n\nNGÔN NGỮ BẮT BUỘC: {language}. Mọi phần trả lời (caption Facebook, tiêu đề,"
+            f" nội dung bài) đều phải viết hoàn toàn bằng {language}, đúng cách nói của thị trường"
+            " đó; nếu nguồn đang ở ngôn ngữ khác thì dịch và viết lại tự nhiên, đừng giữ nguyên"
+            " ngôn ngữ gốc.")
+
+
+def _build_prompt(caption, language=""):
     base = (db.get_all_settings().get("wp_write_prompt")
            or db.DEFAULT_WP_PROMPT)
+    if language:       # thị trường khác ngôn ngữ caption: Muse dịch + viết lại cả caption FB
+        return (f"{base}{_lang_rule(language)}\n\nCaption gốc:\n\"\"\"\n{caption}\n\"\"\"\n\n"
+                "Trả lời ĐÚNG định dạng sau, không thêm chữ nào khác ngoài 3 phần này:\n"
+                f"CAPTION_FB: <caption Facebook bằng {language}, giữ ý và giọng của caption gốc, 1 đoạn>\n"
+                f"TIÊU_ĐỀ: <tiêu đề bài viết, 1 dòng>\n{_SPLIT_MARK}\n"
+                "<toàn bộ nội dung bài viết, có thể nhiều đoạn>")
     return (f"{base}\n\nCaption gốc:\n\"\"\"\n{caption}\n\"\"\"\n\n"
            "Trả lời ĐÚNG định dạng sau, không thêm chữ nào khác ngoài 2 "
            f"phần này:\nTIÊU_ĐỀ: <tiêu đề bài viết, 1 dòng>\n{_SPLIT_MARK}\n"
            "<toàn bộ nội dung bài viết, có thể nhiều đoạn>")
 
 
-def _build_prompt_topic(topic):
+def _build_prompt_topic(topic, language=""):
     base = db.get_all_settings()["wp_write_prompt"]
     if base == db.DEFAULT_WP_PROMPT:    # prompt mặc định nói về caption gốc
         base = ("Hãy viết 1 bài blog hoàn chỉnh, tự nhiên, có chi tiết cụ thể. Không bịa"
                 " số liệu thống kê, trích dẫn nguồn hay tên người thật.")
+    base += _lang_rule(language) if language else ""
     return (f"{base}\n\nChủ đề cần viết:\n\"\"\"\n{topic}\n\"\"\"\n\n"
            "Đây là bài viết MỚI hoàn toàn (không có caption gốc nào) — tự"
            " viết cả caption Facebook lẫn bài WordPress từ chủ đề trên."
@@ -193,7 +207,9 @@ def _parse_topic(text):
 def _write_one(item):
     db.update_item(item["id"], status=db.STATUS_WRITING)
     is_topic = item.get("source") == "ai_topic"
-    prompt = _build_prompt_topic(item["topic"]) if is_topic else _build_prompt(item["caption"])
+    language = (db.wp_config(db.get_page(item["dest_page_id"])).get("language") or "").strip()
+    prompt = (_build_prompt_topic(item["topic"], language) if is_topic
+              else _build_prompt(item["caption"], language))
     text, err, _usage = muse2api_link.chat(prompt)
     if err:
         db.update_item(item["id"], status=db.STATUS_ERROR,
@@ -202,7 +218,7 @@ def _write_one(item):
         telegram_notify.notify(f"❌ #{item['id']} Muse viết bài WordPress lỗi: {err}"[:500])
         return
     extra = {}
-    if is_topic:
+    if is_topic or language:
         caption, title, content = _parse_topic(text or "")
         if title is not None:
             extra["caption"] = caption

@@ -312,6 +312,7 @@
         <div><label>Proxy cho WordPress (tuỳ chọn)</label><input id="s-wp-proxy" placeholder="host:port:user:pass"></div>
         <div><label>Giao thức proxy</label><select id="s-wp-protocol"><option>http</option><option>https</option><option>socks5</option></select></div>
         <div><label>Slug chuyên mục (tuỳ chọn)</label><input id="s-wp-category" placeholder="news"></div>
+        <div><label>Ngôn ngữ bài (Muse dịch + viết lại)</label><input id="s-wp-language" placeholder="trống = giữ ngôn ngữ caption"></div>
       </div>
       <div class="row"><button id="s-wp-test">Kiểm tra kết nối</button><span id="s-wp-result" class="muted"></span></div>
       <label style="margin-top:10px">Ảnh đại diện bài WordPress (mỗi site một ảnh, chỉ cho WordPress, không đăng lên Facebook)</label>
@@ -338,6 +339,7 @@
         <div><label>Proxy (tuỳ chọn)</label><input id="ws-proxy"></div>
         <div><label>Giao thức proxy</label><select id="ws-protocol"><option>http</option><option>https</option><option>socks5</option></select></div>
         <div><label>Slug chuyên mục (tuỳ chọn)</label><input id="ws-category"></div>
+        <div><label>Ngôn ngữ bài (Muse dịch + viết lại)</label><input id="ws-language" placeholder="vd: Tiếng Tây Ban Nha (Mexico); để trống = giữ ngôn ngữ caption"></div>
       </div>
       <div class="row"><button id="ws-save">+ Thêm site</button><button id="ws-test">Kiểm tra</button><button id="ws-new" hidden>Huỷ sửa</button></div>
     </div>
@@ -930,6 +932,7 @@ async function loadSettings() {
   $("s-wp-proxy").value = s.wp_proxy || "";
   $("s-wp-protocol").value = s.wp_proxy_protocol || "http";
   $("s-wp-category").value = s.wp_category || "";
+  $("s-wp-language").value = s.wp_language || "";
   $("s-lc-on").checked = s.wp_link_comment_enabled === "1";
   $("s-lc-text").value = s.wp_link_comment_text || "";
   await loadSites();
@@ -952,13 +955,13 @@ $("s-wp-test").onclick = async () => {
 $("s-save").onclick = () => api("PUT", "/settings", {
   wp_url: $("s-wp-url").value, wp_user: $("s-wp-user").value, wp_app_password: $("s-wp-app-password").value,
   wp_status: $("s-wp-status").value, wp_write_prompt: $("s-wp-prompt").value,
-  wp_proxy: $("s-wp-proxy").value, wp_proxy_protocol: $("s-wp-protocol").value, wp_category: $("s-wp-category").value,
+  wp_proxy: $("s-wp-proxy").value, wp_proxy_protocol: $("s-wp-protocol").value, wp_category: $("s-wp-category").value, wp_language: $("s-wp-language").value,
   wp_link_comment_enabled: $("s-lc-on").checked ? "1" : "0", wp_link_comment_text: $("s-lc-text").value,
   us_tz: $("s-tz").value, slot_jitter_minutes: $("s-jitter").value,
   bai_text_batch_size: $("s-batch").value, bai_text_batch_cooldown_seconds: $("s-cooldown").value,
 }).then(() => toast("Đã lưu.")).catch(e => toast(e.message, true));
 
-const WS_FIELDS = ["url", "user", "app_password", "status", "proxy", "protocol", "category"];
+const WS_FIELDS = ["url", "user", "app_password", "status", "proxy", "protocol", "category", "language"];
 let _wsId = 0;
 const wsForm = () => Object.fromEntries(WS_FIELDS.map(k => [k, $("ws-" + k).value]));
 function wsEdit(site) {
@@ -1007,7 +1010,7 @@ $("wi-file").onchange = async () => {
 async function loadSites() {
   _sites = (await api("GET", "/wp/sites")).sites;
   loadImages().catch(() => {});
-  $("ws-rows").innerHTML = _sites.map(s => `<tr><td>${esc(s.url)}</td><td>${esc(s.user)}</td>
+  $("ws-rows").innerHTML = _sites.map(s => `<tr><td>${esc(s.url)}${s.language ? ` <span class="badge">${esc(s.language)}</span>` : ""}</td><td>${esc(s.user)}</td>
     <td><button data-wsedit="${s.id}">Sửa</button> <button data-wsdel="${s.id}" class="danger">Xoá</button></td></tr>`).join("")
     || `<tr><td colspan="3" class="muted">Chỉ đang dùng site mặc định.</td></tr>`;
 }

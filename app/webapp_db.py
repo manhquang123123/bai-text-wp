@@ -58,6 +58,7 @@ DEFAULTS = {
     "wp_proxy": "",
     "wp_proxy_protocol": "http",
     "wp_category": "",
+    "wp_language": "",
     "wp_link_comment_enabled": "0",
     "wp_link_comment_text": "Full story: {link}",
     "wp_write_prompt": DEFAULT_WP_PROMPT,
@@ -79,7 +80,7 @@ DEFAULTS = {
 PAGE_FIELDS = ("name", "page_id", "token", "cookies", "proxy", "protocol",
                "slot_preset", "content_focus")
 PAGE_INT_FIELDS = ("group_id", "wp_site_id", "paused")
-WP_SITE_FIELDS = ("url", "user", "app_password", "proxy", "protocol", "status", "category")
+WP_SITE_FIELDS = ("url", "user", "app_password", "proxy", "protocol", "status", "category", "language")
 _BAI_TEXT_FIELDS = ("caption", "status", "wp_title", "wp_content",
                     "wp_post_id", "wp_post_url", "wp_error", "fb_post_id",
                     "fb_link", "slot_date", "slot_time", "slot_ts", "error",
@@ -182,7 +183,10 @@ def init_db():
         proxy TEXT NOT NULL DEFAULT '',
         protocol TEXT NOT NULL DEFAULT 'http',
         status TEXT NOT NULL DEFAULT 'publish',
-        category TEXT NOT NULL DEFAULT '')""")
+        category TEXT NOT NULL DEFAULT '',
+        language TEXT NOT NULL DEFAULT '')""")
+    if "language" not in {r["name"] for r in run("PRAGMA table_info(wp_sites)", fetch=True)}:
+        run("ALTER TABLE wp_sites ADD COLUMN language TEXT NOT NULL DEFAULT ''")
     # co_post = 1: duyệt bài ở 1 Page thì các Page cùng nhóm đăng theo.
     run("""CREATE TABLE IF NOT EXISTS page_groups (
         id INTEGER PRIMARY KEY,
@@ -372,7 +376,7 @@ def wp_config(page=None):
     return {"id": 0, "url": s["wp_url"], "user": s["wp_user"],
             "app_password": s["wp_app_password"], "proxy": s["wp_proxy"],
             "protocol": s["wp_proxy_protocol"], "status": s["wp_status"],
-            "category": s["wp_category"]}
+            "category": s["wp_category"], "language": s["wp_language"]}
 
 
 # ---------------- Bài text (caption Reel -> FB text + WordPress) ----------------
