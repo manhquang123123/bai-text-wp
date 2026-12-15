@@ -1,7 +1,8 @@
 {
-  "version": "1.7.0",
+  "version": "1.7.1",
   "repo": "manhquang123123/bai-text-wp",
   "highlights": [
+    "Gắn link sớm: không tính câu tương tác của Page vào số bình luận; ngưỡng mặc định 5 cảm xúc / 3 bình luận; bật gắn sớm thì số phút lớn nhất là hạn chậm nhất.",
     "Bình luận theo từng site (thị trường): comment link bài WP hẹn giờ ngẫu nhiên hoặc gắn sớm khi bài có tương tác (kiểm tra bằng token Page), comment câu tương tác, chèn chữ cuối bài Facebook, dịch mẫu bằng Muse.",
     "Prompt Muse có {language}; đăng chung nhiều Page khác thị trường thì Muse viết lại caption và bài WP riêng cho từng thị trường.",
     "Cào bài Page: kho via, tự gia hạn phiên, chạy ẩn, nhiều luồng."
