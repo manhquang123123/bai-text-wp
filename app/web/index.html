@@ -52,6 +52,8 @@
   .mono { font-family: Consolas, monospace; }
   .cap-text { max-width: 640px; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .cap-text.open { display: block; max-height: 480px; overflow: auto; }
+  .stats { display: grid; grid-template-columns: auto auto auto auto; gap: 0 10px; font-size: 12px; white-space: nowrap; }
+  .stats b { text-align: right; font-weight: 600; }
   .acts { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
   button.mini { padding: 2px 8px; font-size: 12px; margin-top: 4px; }
   #logs { max-height: 65vh; overflow: auto; font-family: Consolas, monospace; font-size: 12px; white-space: pre-wrap; }
@@ -162,7 +164,7 @@
         <button id="bt-refresh">↻ Tải lại</button>
       </div>
       <table>
-        <thead><tr><th>#</th><th>Page</th><th>Caption gốc / Chủ đề</th><th>Trạng thái</th><th>Giờ đăng FB</th><th>Link bài</th><th></th></tr></thead>
+        <thead><tr><th>#</th><th>Page</th><th>Caption gốc / Chủ đề</th><th>Trạng thái</th><th>Giờ đăng FB</th><th>Số liệu</th><th>Link bài</th><th></th></tr></thead>
         <tbody id="bt-rows"></tbody>
       </table>
       <p id="bt-empty" class="muted" hidden>Chưa có bài nào. Lấy từ tab Cào bài Page.</p>
@@ -444,8 +446,23 @@ function fillTopicForm(d) {
   if (d.ai_autopilot_page_id) $("tp-page").value = d.ai_autopilot_page_id;
 }
 const _capOpen = new Set();
+function statsHtml(s) {
+  if (!s) return "";
+  if (s.error) return `<span class="muted" title="${esc(s.error)}">Chưa lấy được số liệu</span>`;
+  const n = v => v == null ? "—" : num(v);
+  return `<div class="stats"><span>Lượt xem</span><b>${n(s.views)}</b><span>Người xem</span><b>${n(s.viewers)}</b>
+    <span>Cảm xúc</span><b>${n(s.reactions)}</b><span>Bình luận</span><b>${n(s.comments)}</b>
+    <span>Chia sẻ</span><b>${n(s.shares)}</b><span>Lượt nhấp</span><b>${n(s.clicks)}</b></div>`;
+}
+let _statsTimer = 0;
 async function loadBaiText() {
   const d = await api("GET", "/bai-text");
+  const stats = (await api("GET", "/bai-text/stats").catch(() => ({ stats: {} }))).stats;
+  if (d.items.some(i => i.fb_post_id)) {          // làm mới số liệu ngầm rồi vẽ lại
+    api("POST", "/bai-text/stats", {}).catch(() => {});
+    clearTimeout(_statsTimer);
+    _statsTimer = setTimeout(() => { if ($("bt-rows").offsetParent) loadBaiText().catch(() => {}); }, 20000);
+  }
   $("bt-auto").checked = d.auto_approve;
   fillTopicForm(d);
   const rows = $("bt-rows"); rows.innerHTML = "";
@@ -468,6 +485,7 @@ async function loadBaiText() {
         ? `<button class="mini" data-tog="b${it.id}">${_capOpen.has("b" + it.id) ? "Thu gọn" : "Mở rộng"}</button>` : ""}</td>
       <td><span class="badge ${cls}">${esc(label)}</span>${it.error ? `<div class="err">${esc(it.error)}</div>` : ""}</td>
       <td>${slot}</td>
+      <td>${it.fb_post_id ? statsHtml(stats[it.id]) || '<span class="muted">Đang lấy…</span>' : ""}</td>
       <td><div class="acts">${wp}${fb}</div></td><td>${actions}</td>`;
     rows.appendChild(tr);
   }

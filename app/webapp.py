@@ -191,6 +191,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _api(self, method, path, query, data):
         routes = (
+            (r"/bai-text/stats", self._bai_text_stats),
             (r"/bai-text/retry-all", self._bai_text_retry_all),
             (r"/bai-text/topics", self._bai_text_topics),
             (r"/bai-text/autopilot", self._bai_text_autopilot),
@@ -226,6 +227,14 @@ class Handler(BaseHTTPRequestHandler):
         raise ApiError("không có API này", status=404)
 
     # ---------------- Bài text (caption Reel -> FB text + WordPress) ----------------
+
+    def _bai_text_stats(self, method, query, data):
+        """Số liệu các bài đã đăng (lấy bằng token Page). POST = làm mới ngầm."""
+        if method == "POST":
+            return self._ok(started=fb_pages.refresh_item_stats(force=bool(data.get("force"))))
+        if method != "GET":
+            raise ApiError("method không hỗ trợ", status=405)
+        return self._ok(stats=fb_pages.item_stats())
 
     def _bai_text_retry_all(self, method, query, data):
         if method != "POST":

@@ -22,6 +22,8 @@ _lock = threading.Lock()
 def init():
     db.run("CREATE TABLE IF NOT EXISTS page_stats ("
            " page_db_id INTEGER PRIMARY KEY, data TEXT NOT NULL, ts INTEGER NOT NULL)")
+    db.run("CREATE TABLE IF NOT EXISTS item_stats ("
+           " item_id INTEGER PRIMARY KEY, data TEXT NOT NULL, ts INTEGER NOT NULL)")
 
 
 def clean_error(err):
@@ -129,6 +131,44 @@ def fetch_post_stats(page, post_id):
     except ValueError as e:
         out["insight_error"] = str(e)[:200]
     return out
+
+
+_stats_lock = threading.Lock()
+STATS_TTL = 1800      # số liệu bài đã đăng: làm mới nếu cũ hơn 30 phút
+STATS_BATCH = 40
+
+
+def item_stats():
+    """{id bài: {số liệu, ts}} đã lưu."""
+    return {r["item_id"]: {**json.loads(r["data"]), "ts": r["ts"]}
+            for r in db.run("SELECT * FROM item_stats", fetch=True)}
+
+
+def refresh_item_stats(force=False):
+    """Lấy số liệu các bài đã đăng Facebook bằng token Page (chạy nền, 1 lần 1 luồng)."""
+    if not _stats_lock.acquire(blocking=False):
+        return False
+
+    def work():
+        try:
+            have = item_stats()
+            now = int(time.time())
+            todo = [i for i in db.list_bai_text() if i["fb_post_id"]
+                    and (force or now - have.get(i["id"], {}).get("ts", 0) > STATS_TTL)][:STATS_BATCH]
+            for it in todo:
+                page = db.get_page(it["dest_page_id"])
+                if not page:
+                    continue
+                try:
+                    data = fetch_post_stats(page, it["fb_post_id"])
+                except Exception as e:           # token hết hạn, bài bị xoá trên FB...
+                    data = {"error": clean_error(str(e))[:200]}
+                db.run("INSERT OR REPLACE INTO item_stats (item_id, data, ts) VALUES (?,?,?)",
+                       (it["id"], json.dumps(data), int(time.time())))
+        finally:
+            _stats_lock.release()
+    threading.Thread(target=work, daemon=True).start()
+    return True
 
 
 def list_posts(page, days=FEED_DAYS, limit=FEED_LIMIT):
