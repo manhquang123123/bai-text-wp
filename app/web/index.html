@@ -767,6 +767,7 @@ async function loadPages() {
   _sites = (await api("GET", "/wp/sites")).sites;
   const d = await api("GET", "/pages");
   const rows = $("p-rows"); rows.innerHTML = "";
+  _pagesData = d.pages;
   for (const p of d.pages) {
     const dead = p.token_state === "dead";
     const tr = document.createElement("tr");
@@ -777,6 +778,7 @@ async function loadPages() {
       <td><select data-site="${p.id}">${options([[0, "Mặc định"], ..._sites.map(s => [s.id, s.url.replace(/^https?:\/\//, "")])], p.wp_site_id)}</select></td>
       <td>
         <button data-stats="${p.id}" data-name="${esc(p.name)}">📊 Trạng thái</button>
+        <button data-edit="${p.id}">✏️ Sửa</button>
         <button data-focus="${p.id}" data-cur="${esc(p.content_focus)}">Định hướng</button>
         <button data-test="${p.id}">Kiểm tra token</button>
         <button data-pause="${p.id}" data-on="${p.paused ? "" : 1}">${p.paused ? "Đăng lại" : "Ngừng đăng"}</button>
@@ -789,7 +791,7 @@ async function loadPages() {
 }
 function _fold(s) { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase(); }
 function filterPages() {
-  const q = _fold($("p-search").value).trim(), rows = [...$("p-rows").children];
+  const q = _fold($("p-search").value).trim(), rows = [...$("p-rows").children].filter(tr => tr.dataset.q);
   let shown = 0;
   for (const tr of rows) { const ok = !q || tr.dataset.q.includes(q); tr.hidden = !ok; if (ok) shown++; }
   $("p-count").textContent = rows.length ? (q ? `(${shown}/${rows.length})` : `(${rows.length})`) : "";
@@ -881,10 +883,41 @@ $("p-rows").onchange = e => {
   if (id) api("PUT", `/pages/${id}`, t.dataset.group ? { group_id: Number(t.value) } : { wp_site_id: Number(t.value) })
     .then(() => toast("Đã lưu.")).catch(err => toast(err.message, true));
 };
+let _pagesData = [];
+function togglePageEdit(tr, id) {
+  const next = tr.nextElementSibling;
+  if (next && next.classList.contains("edit-row")) return next.remove();
+  const p = _pagesData.find(x => String(x.id) === String(id)); if (!p) return;
+  const e = document.createElement("tr"); e.className = "edit-row";
+  e.innerHTML = `<td colspan="7"><div class="sub" style="margin:6px 0">
+    <h4 style="margin:0 0 8px">Sửa Page: ${esc(p.name)}</h4>
+    <div class="grid">
+      <div><label>Tên Page</label><input data-f="name" value="${esc(p.name)}"></div>
+      <div><label>ID Page</label><input data-f="page_id" value="${esc(p.page_id)}"></div>
+      <div><label>Token Page (để trống = giữ token cũ)</label><input data-f="token" autocomplete="off" placeholder="${p.token ? "đã có token — dán token mới để thay" : "chưa có token"}"></div>
+      <div><label>Cookie (tuỳ chọn)</label><input data-f="cookies" value="${esc(p.cookies || "")}" autocomplete="off"></div>
+      <div><label>Proxy (tuỳ chọn)</label><input data-f="proxy" value="${esc(p.proxy || "")}" autocomplete="off"></div>
+      <div><label>Giao thức proxy</label><select data-f="protocol">${options([["http", "http"], ["https", "https"], ["socks5", "socks5"]], p.protocol || "http")}</select></div>
+      <div style="grid-column:1/-1"><label>Khung giờ đăng, giờ Mỹ (vd 03:00,09:00,15:00,21:00 — để trống = mặc định)</label><input data-f="slot_preset" value="${esc(p.slot_preset || "")}"></div>
+      <div style="grid-column:1/-1"><label>Định hướng nội dung (Gemini dựa vào đây để phân bổ bài)</label><textarea data-f="content_focus" rows="2">${esc(p.content_focus || "")}</textarea></div>
+    </div>
+    <div class="row" style="margin-top:10px"><button class="primary" data-esave="${p.id}">Lưu</button><button data-ecancel="1">Huỷ</button></div></div></td>`;
+  tr.after(e);
+}
+async function savePageEdit(id, row) {
+  const body = {};
+  for (const el of row.querySelectorAll("[data-f]")) body[el.dataset.f] = el.value.trim();
+  if (!body.token) delete body.token;
+  await api("PUT", `/pages/${id}`, body);
+  toast("Đã lưu Page."); loadPages();
+}
 $("p-rows").onclick = async e => {
   const b = e.target.closest("button"); if (!b) return;
   try {
     if (b.dataset.stats) return openStats(b.dataset.stats, b.dataset.name);
+    if (b.dataset.edit) return togglePageEdit(b.closest("tr"), b.dataset.edit);
+    if (b.dataset.esave) return savePageEdit(b.dataset.esave, b.closest("tr"));
+    if (b.dataset.ecancel) return b.closest("tr").remove();
     if (b.dataset.focus) {
       const v = prompt("Page này đăng nội dung gì? (Gemini dựa vào đây để phân bổ bài)", b.dataset.cur);
       if (v !== null) { await api("PUT", `/pages/${b.dataset.focus}`, { content_focus: v }); loadPages(); }

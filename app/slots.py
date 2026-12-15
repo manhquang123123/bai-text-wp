@@ -38,6 +38,19 @@ def parse_preset(s):
     return sorted(out)
 
 
+def bad_preset_parts(s):
+    """Các mục sai trong chuỗi khung giờ (rỗng = hợp lệ hoặc để trống dùng mặc định)."""
+    bad = []
+    for part in str(s or "").split(","):
+        part = part.strip()
+        if not part:
+            continue
+        m = re.fullmatch(r"(\d{1,2}):(\d{2})", part)
+        if not m or int(m.group(1)) > 23 or int(m.group(2)) > 59:
+            bad.append(part)
+    return bad
+
+
 def find_next_free_slot(preset_times, occupied, now_dt, earliest_dt=None):
     """Khung giờ trống tiếp theo: cặp (slot_date, slot_time) đầu tiên
     sau earliest_dt (mặc định = now_dt, giờ Mỹ) mà không có trong

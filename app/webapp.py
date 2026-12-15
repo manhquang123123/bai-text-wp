@@ -519,6 +519,7 @@ class Handler(BaseHTTPRequestHandler):
             db.add_log("info", f"[{page['name']}] Đã bỏ tạm dừng Page, hàng đợi chạy tiếp.")
             return self._ok(message="Đã bỏ tạm dừng.")
         if action is None and method == "PUT":
+            self._check_preset(data)
             fb_id = str(data.get("page_id") or page["page_id"]).strip()
             if fb_id != page["page_id"] and db.get_page_by_fb_id(fb_id):
                 raise ApiError("ID Page này đã thuộc Page khác")
@@ -564,7 +565,14 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError("method không hỗ trợ", status=405)
         return self._ok(results=fb_api.check_page_proxies(db.list_pages()))
 
+    @staticmethod
+    def _check_preset(data):
+        bad = slots.bad_preset_parts(data.get("slot_preset"))
+        if bad:
+            raise ApiError("khung giờ sai: " + ", ".join(bad) + " — viết dạng 03:00,09:00,15:00,21:00")
+
     def _page_add(self, data):
+        self._check_preset(data)
         name = str(data.get("name") or "").strip()
         page_id = str(data.get("page_id") or "").strip()
         if not name:
