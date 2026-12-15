@@ -16,6 +16,7 @@ import slots
 import telegram_notify
 import webapp_db as db
 import wp_api
+import wp_image
 
 TICK_SECONDS = 20
 _TITLE_RE = re.compile(r"TIÊU_ĐỀ\s*:\s*(.+)")
@@ -236,7 +237,7 @@ def _queue_for_facebook(item):
         if item["wp_post_id"] or item["source"] == "direct":
             _schedule(item, page)
             return
-        post_id, post_url, err = wp_api.create_post(
+        post_id, post_url, err = wp_image.create_post(
             db.wp_config(page), item["wp_title"], item["wp_content"])
         if err:
             db.update_item(item["id"], status=db.STATUS_ERROR, wp_error=err)

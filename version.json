@@ -1,7 +1,9 @@
 {
-  "version": "1.2.0",
+  "version": "1.3.0",
   "repo": "manhquang123123/bai-text-wp",
   "highlights": [
-    "Cào rồi chia bài theo chủ đề (Gemini xếp bài vào Page có định hướng hợp nhất)."
+    "Ảnh đại diện WordPress theo từng site (lưu trong data), chỉ gắn vào bài WordPress.",
+    "Bảng Muse đổi theo Sáng/Tối; ghi chú ngắn gọn hơn; prompt viết bài mặc định mới.",
+    "Bài đã cào hiển thị gọn có nút Mở rộng, nút Mở bài gốc dưới nút Lấy làm Bài text."
   ]
 }

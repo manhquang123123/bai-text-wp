@@ -50,7 +50,10 @@
   table { width: 100%; border-collapse: collapse; }
   th, td { text-align: left; padding: 7px 6px; border-top: 1px solid var(--row); vertical-align: top; }
   .mono { font-family: Consolas, monospace; }
-  .cap { max-width: 420px; white-space: pre-wrap; max-height: 90px; overflow: auto; }
+  .cap-text { max-width: 640px; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .cap-text.open { display: block; max-height: 480px; overflow: auto; }
+  .acts { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+  button.mini { padding: 2px 8px; font-size: 12px; margin-top: 4px; }
   #logs { max-height: 65vh; overflow: auto; font-family: Consolas, monospace; font-size: 12px; white-space: pre-wrap; }
   .lv-error { color: var(--bad); } .lv-warn { color: var(--warn); }
   #toast { display: none; position: fixed; bottom: 20px; right: 20px; max-width: 420px; background: #1c1e21; color: #fff; padding: 10px 16px; border-radius: 8px; z-index: 99; }
@@ -107,10 +110,10 @@
     </div>
     <div class="card">
       <h3>Lệnh Gemini đã học</h3>
-      <p class="muted">Dạy bằng cách nhắn, vd: "học lệnh tin-sang: cào 10 bài từ link X, chia đều cho các Page". Sau đó chỉ cần nhắn "tin-sang".</p>
+      <p class="muted">Dạy bằng cách nhắn, vd: "học lệnh tin-sang: cào 10 bài từ link X, chia đều".</p>
       <table><thead><tr><th>Lệnh</th><th>Các bước</th><th>Đã dùng</th><th></th></tr></thead><tbody id="ag-cmds"></tbody></table>
       <h3 style="margin-top:16px">Lịch chạy lệnh</h3>
-      <p class="muted">Đặt bằng cách nhắn, vd: "mỗi sáng 8h chạy lệnh tin-sang". Giờ máy; tool phải đang mở.</p>
+      <p class="muted">Đặt bằng cách nhắn, vd: "mỗi sáng 8h chạy tin-sang". Tool phải đang mở.</p>
       <table><thead><tr><th>Lệnh</th><th>Lần tới</th><th>Kết quả gần nhất</th><th></th></tr></thead><tbody id="ag-scheds"></tbody></table>
       <details style="margin-top:14px"><summary id="ag-tools-sum">Gemini làm được những gì</summary><div id="ag-tools" style="margin-top:8px"></div></details>
     </div>
@@ -132,12 +135,12 @@
   <section id="view-baitext">
     <div class="card">
       <h3>Lấy caption bài đã cào làm Bài text</h3>
-      <p class="muted">Sang tab Cào bài Page, cào caption bài viết của Page khác trước. Bài ở đây sẽ: đăng lại NGUYÊN VĂN caption đó lên Facebook (status text, không media), đồng thời nhờ Muse viết tiếp caption thành bài dài hơn để đăng lên WordPress.</p>
+      <p class="muted">Đăng nguyên văn caption lên Facebook, Muse viết bài dài hơn cho WordPress.</p>
       <label class="inline"><input type="checkbox" id="bt-auto"> Tự duyệt (bỏ qua bước chờ duyệt, tự đăng WordPress + xếp giờ Facebook ngay khi Muse viết xong)</label>
     </div>
     <div class="card">
       <h3>✨ AI tự nghĩ chủ đề &amp; viết bài mới (không cần cào)</h3>
-      <p class="muted">Không lấy caption từ Page nào cả — chỉ cho Muse biết 1 lĩnh vực/định hướng, Muse tự nghĩ ra các chủ đề mới rồi viết luôn cả caption Facebook lẫn bài WordPress từ đầu.</p>
+      <p class="muted">Muse tự nghĩ chủ đề mới theo lĩnh vực bạn nhập, rồi viết cả caption lẫn bài WordPress.</p>
       <div class="grid">
         <div><label>Lĩnh vực / định hướng (vd "mẹo vặt gia đình")</label><input id="tp-niche"></div>
         <div><label>Số bài muốn tạo</label><input id="tp-n" type="number" min="1" max="30" value="5" style="max-width:100px"></div>
@@ -162,7 +165,7 @@
         <thead><tr><th>#</th><th>Page</th><th>Caption gốc / Chủ đề</th><th>Trạng thái</th><th>Giờ đăng FB</th><th>WordPress</th><th>Facebook</th><th></th></tr></thead>
         <tbody id="bt-rows"></tbody>
       </table>
-      <p id="bt-empty" class="muted" hidden>Chưa có bài nào — qua tab Cào bài Page, bấm "Lấy làm Bài text" ở 1 bài.</p>
+      <p id="bt-empty" class="muted" hidden>Chưa có bài nào. Lấy từ tab Cào bài Page.</p>
     </div>
   </section>
 
@@ -170,7 +173,7 @@
   <section id="view-reels" hidden>
     <div class="card">
       <h3>Cào bài viết (status) của Page khác</h3>
-      <p class="muted">Cào bài text/status thường trên dòng thời gian của Page — không cào Reel/video.</p>
+      <p class="muted">Chỉ cào bài chữ, không cào Reel/video.</p>
       <textarea id="r-links" rows="3" placeholder="https://www.facebook.com/<trang>&#10;Mỗi dòng 1 link Page"></textarea>
       <div class="grid" style="margin-top:10px">
         <div><label>Số bài tối đa / Page</label><input id="r-max" type="number" value="50" min="1"></div>
@@ -183,7 +186,7 @@
         <label class="inline" style="margin:0" title="Áp dụng từ lần cào kế tiếp, kể cả khi Gemini tự cào"><input type="checkbox" id="r-hidden"> Cào ẩn (không hiện cửa sổ)</label>
         <span id="r-job" class="muted"></span>
       </div>
-      <p class="muted">Cào không ra bài nào: xem thư mục <code>data/debug/</code> (dữ liệu thô lưu lại) để báo lại, chỉnh cách nhận diện bài viết.</p>
+      <p class="muted">Cào không ra bài: xem <code>data/debug/</code>.</p>
     </div>
     <div class="card">
       <h3>Bài đã cào</h3>
@@ -222,13 +225,13 @@
     </div>
     <div class="card">
       <h3>Nhóm Page</h3>
-      <p class="muted">Bật "Đăng chung": duyệt bài ở 1 Page thì các Page cùng nhóm đăng theo (chung 1 bài WordPress, mỗi Page theo khung giờ riêng). Chọn nhóm cho Page ở cột Nhóm phía trên.</p>
+      <p class="muted">Bật "Đăng chung": bài của 1 Page được đăng luôn lên cả nhóm, mỗi Page theo giờ riêng.</p>
       <div class="row"><input id="g-name" placeholder="Tên nhóm mới" style="max-width:260px"><button id="g-add">+ Thêm nhóm</button></div>
       <table style="margin-top:10px"><thead><tr><th>Nhóm</th><th>Đăng chung</th><th></th></tr></thead><tbody id="g-rows"></tbody></table>
     </div>
     <div class="card">
       <h3>Via dự phòng (chữa token Page khi chết)</h3>
-      <p class="muted">Dán thêm token user (via) không gắn với Page nào — khi token của 1 Page chết, tool quét các via này (khớp theo ID Page) để lấy lại token. Mỗi dòng: <code>tên|token|cookie|proxy|giao thức</code> (chỉ token là bắt buộc).</p>
+      <p class="muted">Token user dự phòng, dùng để lấy lại token khi Page chết. Mỗi dòng: <code>tên|token|cookie|proxy|giao thức</code> (chỉ token bắt buộc).</p>
       <textarea id="v-lines" rows="3"></textarea>
       <div class="row">
         <button id="v-add">+ Thêm via</button>
@@ -260,7 +263,7 @@
   <section id="view-telegram" hidden>
     <div class="card">
       <h3>Telegram</h3>
-      <p class="muted">Tạo bot qua @BotFather để lấy Bot Token. Sau khi điền Token, nhắn bất kỳ gì cho bot rồi bấm "Tự dò Chat ID".</p>
+      <p class="muted">Tạo bot ở @BotFather, điền Token, nhắn bot 1 tin rồi bấm "Tự dò Chat ID".</p>
       <label class="inline"><input type="checkbox" id="tg-enabled"> Bật Telegram: báo lỗi và chat 2 chiều với AI Agent</label>
       <div class="grid" style="margin-top:10px">
         <div><label>Bot Token</label><input id="tg-token" class="mono"></div>
@@ -280,12 +283,11 @@
       <h3>Giao diện</h3>
       <div class="row">
         <select id="s-theme" style="width:auto"><option value="auto">Theo máy</option><option value="light">Sáng</option><option value="dark">Tối</option></select>
-        <span class="muted">Nhớ riêng cho từng trình duyệt. Bảng quản trị Muse (tab Tài khoản Muse) vẫn là nền sáng.</span>
       </div>
     </div>
     <div class="card">
       <h3>Cập nhật tool</h3>
-      <p class="muted">Lấy bản mới từ GitHub. Chỉ thay mã chương trình, <b>không đụng</b> vào Page, token, acc Muse, cài đặt (thư mục data). Bản cũ được lưu ở data/backups.</p>
+      <p class="muted">Giữ nguyên dữ liệu của bạn (thư mục data). Bản cũ lưu ở data/backups.</p>
       <div class="row">
         <span id="up-info"></span>
         <button id="up-check">Kiểm tra bản mới</button>
@@ -295,7 +297,7 @@
     </div>
     <div class="card">
       <h3>WordPress</h3>
-      <p class="muted">Tạo Application Password ở WordPress: Users → Profile → Application Passwords (KHÔNG dùng mật khẩu đăng nhập thường).</p>
+      <p class="muted">Dùng Application Password (Users → Profile), không dùng mật khẩu đăng nhập.</p>
       <div class="grid">
         <div><label>Link site</label><input id="s-wp-url" placeholder="https://example.com"></div>
         <div><label>Username</label><input id="s-wp-user"></div>
@@ -310,6 +312,9 @@
         <div><label>Slug chuyên mục (tuỳ chọn)</label><input id="s-wp-category" placeholder="news"></div>
       </div>
       <div class="row"><button id="s-wp-test">Kiểm tra kết nối</button><span id="s-wp-result" class="muted"></span></div>
+      <label style="margin-top:10px">Ảnh đại diện bài WordPress (mỗi site một ảnh, chỉ cho WordPress, không đăng lên Facebook)</label>
+      <div id="wi-list"></div>
+      <input type="file" id="wi-file" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
       <label style="margin-top:10px">Hướng dẫn Muse viết bài WordPress từ caption</label>
       <textarea id="s-wp-prompt" rows="4"></textarea>
     </div>
@@ -321,7 +326,7 @@
     </div>
     <div class="card">
       <h3>Site WordPress khác</h3>
-      <p class="muted">Ngoài site mặc định ở trên. Gán site cho từng Page ở tab Page. Nút trong khung này lưu riêng, không cần bấm "Lưu cài đặt".</p>
+      <p class="muted">Gán site cho từng Page ở tab Page. Nút ở đây lưu riêng.</p>
       <table><thead><tr><th>Site</th><th>Username</th><th></th></tr></thead><tbody id="ws-rows"></tbody></table>
       <div class="grid" style="margin-top:10px">
         <div><label>Link site</label><input id="ws-url" placeholder="https://example.com"></div>
@@ -515,6 +520,7 @@ $("bt-rows").onclick = async e => {
 
 // ---------- Cào bài Page ----------
 let _savingHidden = false;
+const _capOpen = new Set();
 $("r-hidden").onchange = async () => {
   const on = $("r-hidden").checked;
   _savingHidden = true;
@@ -532,10 +538,12 @@ async function loadReels() {
   for (const r of items) {
     const tr = document.createElement("tr");
     tr.innerHTML = `<td>${esc(r.page_name || r.page_slug)}</td>
-      <td class="cap">${esc(r.caption)} <a href="${esc(r.url)}" target="_blank" rel="noopener">mở</a></td>
+      <td><div class="cap-text${_capOpen.has(r.post_id) ? " open" : ""}">${esc(r.caption)}</div>${r.caption.length > 180 || r.caption.split("\n").length > 3
+        ? `<button class="mini" data-tog="${esc(r.post_id)}">${_capOpen.has(r.post_id) ? "Thu gọn" : "Mở rộng"}</button>` : ""}</td>
       <td>${num(r.likes)}</td><td>${num(r.comments)}</td><td>${num(r.shares)}</td><td>${r.score == null ? "—" : "×" + r.score}</td>
-      <td>${r.used ? '<span class="badge ok">đã lấy</span>' :
-        `<button data-use="${r.post_id}" data-slug="${esc(r.page_slug)}" data-cap="${encodeURIComponent(r.caption)}">Lấy làm Bài text</button>`}</td>`;
+      <td><div class="acts">${r.used ? '<span class="badge ok">đã lấy</span>' :
+        `<button data-use="${r.post_id}" data-slug="${esc(r.page_slug)}" data-cap="${encodeURIComponent(r.caption)}">Lấy làm Bài text</button>`}
+        <button data-link="${esc(r.url)}">Mở bài gốc</button></div></td>`;
     rows.appendChild(tr);
   }
 }
@@ -548,6 +556,10 @@ $("r-scan").onclick = () => api("POST", "/posts/scan", {
 $("r-stop").onclick = () => api("POST", "/posts/stop").then(loadReels).catch(e => toast(e.message, true));
 $("r-clear").onclick = () => { if (confirm("Xoá hết bài đã cào?")) api("DELETE", "/posts").then(loadReels).catch(e => toast(e.message, true)); };
 $("r-rows").onclick = async e => {
+  const t = e.target.closest("button[data-tog]");
+  if (t) { _capOpen.has(t.dataset.tog) ? _capOpen.delete(t.dataset.tog) : _capOpen.add(t.dataset.tog); return loadReels().catch(() => {}); }
+  const l = e.target.closest("button[data-link]");
+  if (l) { if (/^https:\/\/([\w-]+\.)*facebook\.com\//.test(l.dataset.link)) window.open(l.dataset.link, "_blank", "noopener"); return; }
   const b = e.target.closest("button[data-use]"); if (!b) return;
   const pages = (await api("GET", "/pages")).pages;
   if (!pages.length) return toast("Chưa có Page nào — thêm ở tab Page trước.", true);
@@ -679,7 +691,7 @@ async function loadMuse(reload) {
   const base = m.running && !m.other_copy ? m.base_url : "";
   const frame = $("m2a");
   if (!base) $("muse-box").innerHTML = "";
-  else if (!frame || reload) $("muse-box").innerHTML = `<iframe id="m2a" allow="clipboard-read; clipboard-write" src="${esc(base)}/admin?theme=light"></iframe>`;
+  else if (!frame || reload) $("muse-box").innerHTML = `<iframe id="m2a" allow="clipboard-read; clipboard-write" src="${esc(base)}/admin?theme=${document.documentElement.dataset.theme}"></iframe>`;
 }
 $("muse-reload").onclick = () => pollAddmuse().then(() => loadMuse(true)).catch(e => toast(e.message, true));
 
@@ -855,7 +867,10 @@ $("tg-save").onclick = () => api("PUT", "/telegram", {
 // ---------- Cài đặt ----------
 function applyTheme() {
   const t = localStorage.getItem("theme") || "auto";
-  document.documentElement.dataset.theme = t === "dark" || (t === "auto" && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+  const theme = t === "dark" || (t === "auto" && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+  document.documentElement.dataset.theme = theme;
+  const frame = $("m2a");
+  if (frame && frame.contentWindow) frame.contentWindow.postMessage({ toolTheme: theme }, "*");
 }
 $("s-theme").value = localStorage.getItem("theme") || "auto";
 $("s-theme").onchange = () => { localStorage.setItem("theme", $("s-theme").value); applyTheme(); };
@@ -931,8 +946,46 @@ function wsEdit(site) {
   $("ws-save").textContent = site ? "Lưu thay đổi" : "+ Thêm site";
   $("ws-new").hidden = !site;
 }
+let _wiSite = 0;
+async function loadImages() {
+  const d = await api("GET", "/wp/images");
+  $("wi-list").innerHTML = d.images.map(i => `<div class="row" style="margin:6px 0">
+    ${i.preview ? `<img src="${i.preview}" style="width:64px;height:64px;object-fit:cover;border-radius:6px;border:1px solid var(--border)">` : `<div style="width:64px;height:64px;border:1px dashed var(--border2);border-radius:6px"></div>`}
+    <div><div>${esc(i.label)}</div><label class="inline"><input type="checkbox" data-wien="${i.site_id}" ${i.enabled ? "checked" : ""}${i.exists ? "" : " disabled"}> Dùng làm ảnh đại diện</label></div>
+    <button data-wipick="${i.site_id}">${i.exists ? "Đổi ảnh…" : "Chọn ảnh…"}</button>
+    ${i.exists ? `<button data-widel="${i.site_id}" class="danger">Xoá ảnh</button>` : ""}</div>`).join("");
+}
+function shrink(file) {      // thu nhỏ còn tối đa 1200px để file nhẹ
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 1200 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      const x = c.getContext("2d"); x.drawImage(img, 0, 0, c.width, c.height);
+      let out = c.toDataURL("image/png");
+      if (out.length > 900000) { x.globalCompositeOperation = "destination-over"; x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); out = c.toDataURL("image/jpeg", 0.85); }
+      resolve(out);
+    };
+    img.onerror = () => reject(new Error("không đọc được ảnh này"));
+    img.src = URL.createObjectURL(file);
+  });
+}
+$("wi-list").onclick = async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  try {
+    if (b.dataset.wipick) { _wiSite = b.dataset.wipick; $("wi-file").value = ""; $("wi-file").click(); }
+    else if (b.dataset.widel) { await api("DELETE", `/wp/images/${b.dataset.widel}`); loadImages(); }
+  } catch (err) { toast(err.message, true); }
+};
+$("wi-list").onchange = e => { if (e.target.dataset.wien) api("PUT", `/wp/images/${e.target.dataset.wien}`, { enabled: e.target.checked }).catch(err => toast(err.message, true)); };
+$("wi-file").onchange = async () => {
+  const file = $("wi-file").files[0]; if (!file) return;
+  try { await api("PUT", `/wp/images/${_wiSite}`, { image: await shrink(file), enabled: true }); toast("Đã lưu ảnh."); loadImages(); }
+  catch (err) { toast(err.message, true); }
+};
 async function loadSites() {
   _sites = (await api("GET", "/wp/sites")).sites;
+  loadImages().catch(() => {});
   $("ws-rows").innerHTML = _sites.map(s => `<tr><td>${esc(s.url)}</td><td>${esc(s.user)}</td>
     <td><button data-wsedit="${s.id}">Sửa</button> <button data-wsdel="${s.id}" class="danger">Xoá</button></td></tr>`).join("")
     || `<tr><td colspan="3" class="muted">Chỉ đang dùng site mặc định.</td></tr>`;

@@ -28,11 +28,19 @@ STATUS_ERROR = "error"
 
 DEFAULT_PRESET = "03:00,09:00,15:00,21:00"
 DEFAULT_WP_PROMPT = (
+    "Below is the original caption from a Facebook post. Please expand it into a "
+    "full-length blog post, maintaining the same tone and style. Elaborate on the "
+    "narrative, add supporting details, and develop the content naturally\u2014much like "
+    "a professional article or blog post\u2014rather than simply copying the original "
+    "text. Please refrain from fabricating specific factual data, such as statistics, "
+    "citations, or the names of real individuals.")
+# Bản mặc định cũ: ai chưa tự sửa thì chuyển sang bản mới khi mở tool.
+OLD_DEFAULT_WP_PROMPTS = (
     "Dưới đây là caption gốc của 1 bài đăng Facebook. Hãy viết tiếp thành 1 bài "
     "blog hoàn chỉnh bằng đúng ngôn ngữ của caption: mở rộng câu chuyện, "
     "thêm chi tiết, diễn giải tự nhiên như 1 bài báo/blog thật — không chỉ "
     "chép lại nguyên văn caption. Không bịa thông tin xác thực kiểu số liệu "
-    "thống kê, trích dẫn nguồn, tên người thật cụ thể.")
+    "thống kê, trích dẫn nguồn, tên người thật cụ thể.",)
 DEFAULTS = {
     "us_tz": "America/New_York",
     "default_slot_preset": DEFAULT_PRESET,
@@ -180,8 +188,15 @@ def init_db():
         id INTEGER PRIMARY KEY,
         name TEXT NOT NULL UNIQUE,
         co_post INTEGER NOT NULL DEFAULT 0)""")
+    # Ảnh đại diện WordPress theo site (file ảnh nằm ở data/wp_image/).
+    run("CREATE TABLE IF NOT EXISTS wp_images (site_id INTEGER PRIMARY KEY,"
+        " enabled INTEGER NOT NULL DEFAULT 1)")
+    run("CREATE TABLE IF NOT EXISTS wp_media (site_url TEXT NOT NULL, hash TEXT NOT NULL,"
+        " media_id INTEGER NOT NULL, PRIMARY KEY (site_url, hash))")
     _migrate_bai_text_columns()
     _migrate_pages_columns()
+    for old in OLD_DEFAULT_WP_PROMPTS:
+        run("DELETE FROM settings WHERE key = 'wp_write_prompt' AND value = ?", (old,))
 
 
 def _migrate_bai_text_columns():

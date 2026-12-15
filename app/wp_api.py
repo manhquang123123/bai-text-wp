@@ -32,7 +32,7 @@ def _request(site, method, path, **kwargs):
     try:
         for attempt in range(RETRIES + 1):
             r = requests.request(
-                method, f"{url}/wp-json/wp/v2/{path}", headers=HEADERS,
+                method, f"{url}/wp-json/wp/v2/{path}", headers={**HEADERS, **kwargs.pop("headers", {})},
                 auth=(site.get("user") or "", site.get("app_password") or ""),
                 proxies=fb_api.build_proxies(site.get("proxy"), site.get("protocol")),
                 timeout=TIMEOUT, **kwargs)
@@ -79,7 +79,14 @@ def _category_id(site):
     return data[0]["id"], None
 
 
-def create_post(site, title, content):
+def upload_media(site, data, filename, mime):
+    """Tải 1 ảnh vào thư viện site. Trả về (media_id | None, lỗi | None)."""
+    res, err = _request(site, "POST", "media", data=data, headers={
+        "Content-Disposition": f'attachment; filename="{filename}"', "Content-Type": mime})
+    return (None, err) if err else (res.get("id"), None)
+
+
+def create_post(site, title, content, featured_media=None):
     """Tạo 1 bài viết WordPress. Trả về (post_id, post_url, lỗi)."""
     category, err = _category_id(site)
     if err:
@@ -87,6 +94,8 @@ def create_post(site, title, content):
     body = {"title": title, "content": content, "status": site.get("status") or "publish"}
     if category:
         body["categories"] = [category]
+    if featured_media:
+        body["featured_media"] = featured_media
     data, err = _request(site, "POST", "posts", json=body)
     if err:
         return None, None, err
