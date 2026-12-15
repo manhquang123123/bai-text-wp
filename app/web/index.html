@@ -202,11 +202,13 @@
 
       <div class="sub">
         <h4>Tài khoản Facebook dùng để cào</h4>
-        <label>Proxy chung (trống = chạy thẳng)</label>
-        <input id="r-proxy" placeholder="host:port:user:pass hoặc socks5://user:pass@host:port" style="margin-bottom:14px">
-        <div class="row" style="gap:12px">
-          <button id="r-login">Mở trình duyệt đăng nhập Facebook (lưu profile)</button>
-          <button class="danger" id="r-logout">Xoá dữ liệu đăng nhập chính</button>
+        <div style="display:inline-block;max-width:100%">      <!-- ô proxy rộng đúng bằng hàng 2 nút -->
+          <label>Proxy chung (trống = chạy thẳng)</label>
+          <input id="r-proxy" placeholder="host:port:user:pass hoặc socks5://user:pass@host:port" style="width:0;min-width:100%;box-sizing:border-box;margin-bottom:14px">
+          <div class="row" style="gap:12px;flex-wrap:nowrap">
+            <button id="r-login">Mở trình duyệt đăng nhập Facebook (lưu profile)</button>
+            <button class="danger" id="r-logout">Xoá dữ liệu đăng nhập chính</button>
+          </div>
         </div>
         <p class="muted" id="r-main-info" style="margin-top:10px"></p>
       </div>
