@@ -95,7 +95,10 @@ class Worker:
             # Bài nháp trên WordPress thì người ngoài không mở được link.
             if db.wp_config(page)["status"] != "publish":
                 continue
-            due = item["link_due_ts"] or pub + 120
+            if cfg["smart_on"]:        # gắn sớm: số phút lớn nhất là hạn chậm nhất
+                due = pub + cfg["link_max"] * 60
+            else:
+                due = item["link_due_ts"] or pub + 120
             reason = "đến giờ hẹn" if now >= due else ""
             if not reason and cfg["smart_on"] and stats_left > 0:
                 gap = cfg["smart_check"] * 60
