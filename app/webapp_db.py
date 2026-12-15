@@ -47,7 +47,7 @@ DEFAULTS = {
     "default_slot_preset": DEFAULT_PRESET,
     "slot_jitter_minutes": "30",
     "worker_autostart": "1",
-    "scrape_headless": "0",
+    "scrape_headless": "1",          # chạy ẩn (cửa sổ ngoài màn hình)
     "scrape_block_media": "1",        # tắt tải ảnh/video/font khi cào
     "scrape_trim_dom": "1",           # dọn bài cũ khỏi trang khi cuộn
     "scrape_concurrent": "3",         # số Page cào cùng lúc (số luồng)
