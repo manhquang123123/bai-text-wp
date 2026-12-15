@@ -312,7 +312,7 @@
         <div><label>Proxy cho WordPress (tuỳ chọn)</label><input id="s-wp-proxy" placeholder="host:port:user:pass"></div>
         <div><label>Giao thức proxy</label><select id="s-wp-protocol"><option>http</option><option>https</option><option>socks5</option></select></div>
         <div><label>Slug chuyên mục (tuỳ chọn)</label><input id="s-wp-category" placeholder="news"></div>
-        <div><label>Thị trường (ngôn ngữ bài)</label><input id="s-wp-language" list="market-list" placeholder="English (US)"></div>
+        <div><label>Ngôn ngữ bài (chọn gợi ý hoặc tự gõ)</label><input id="s-wp-language" list="market-list" placeholder="English (US)"></div>
       </div>
       <div class="row"><button id="s-wp-test">Kiểm tra kết nối</button><span id="s-wp-result" class="muted"></span></div>
       <label style="margin-top:10px">Ảnh đại diện bài WordPress (mỗi site một ảnh, chỉ cho WordPress, không đăng lên Facebook)</label>
@@ -340,7 +340,7 @@
         <div><label>Proxy (tuỳ chọn)</label><input id="ws-proxy"></div>
         <div><label>Giao thức proxy</label><select id="ws-protocol"><option>http</option><option>https</option><option>socks5</option></select></div>
         <div><label>Slug chuyên mục (tuỳ chọn)</label><input id="ws-category"></div>
-        <div><label>Thị trường (ngôn ngữ bài)</label><input id="ws-language" list="market-list" placeholder="English (US)"></div>
+        <div><label>Ngôn ngữ bài (chọn gợi ý hoặc tự gõ)</label><input id="ws-language" list="market-list" placeholder="English (US)"></div>
       </div>
       <div class="row"><button id="ws-save">+ Thêm site</button><button id="ws-test">Kiểm tra</button><button id="ws-new" hidden>Huỷ sửa</button></div>
     </div>
@@ -971,27 +971,22 @@ function wsEdit(site) {
   $("ws-save").textContent = site ? "Lưu thay đổi" : "+ Thêm site";
   $("ws-new").hidden = !site;
 }
-const MARKETS = [   // [thị trường, ngôn ngữ bài]
-  ["Mỹ", "English (US)"], ["Anh", "English (UK)"], ["Canada", "English (Canada)"], ["Úc", "English (Australia)"],
-  ["New Zealand", "English (New Zealand)"], ["Ireland", "English (Ireland)"], ["Nam Phi", "English (South Africa)"],
-  ["Nigeria", "English (Nigeria)"], ["Kenya", "English (Kenya)"], ["Ghana", "English (Ghana)"], ["Ấn Độ", "English (India)"],
-  ["Philippines", "English (Philippines)"], ["Singapore", "English (Singapore)"],
-  ["Mexico", "Español (México)"], ["Tây Ban Nha", "Español (España)"], ["Argentina", "Español (Argentina)"],
-  ["Colombia", "Español (Colombia)"], ["Chile", "Español (Chile)"], ["Peru", "Español (Perú)"], ["Latinoamérica", "Español (Latinoamérica)"],
-  ["Brazil", "Português (Brasil)"], ["Bồ Đào Nha", "Português (Portugal)"],
-  ["Pháp", "Français (France)"], ["Bỉ (Pháp)", "Français (Belgique)"], ["Thụy Sĩ (Pháp)", "Français (Suisse)"], ["Canada (Pháp)", "Français (Canada)"],
-  ["Đức", "Deutsch (Deutschland)"], ["Áo", "Deutsch (Österreich)"], ["Thụy Sĩ (Đức)", "Deutsch (Schweiz)"],
-  ["Ý", "Italiano"], ["Hà Lan", "Nederlands (Nederland)"], ["Bỉ (Hà Lan)", "Nederlands (België)"],
-  ["Ba Lan", "Polski"], ["Cộng hòa Séc", "Čeština"], ["Slovakia", "Slovenčina"], ["Hungary", "Magyar"],
-  ["Romania", "Română"], ["Bulgaria", "Български"], ["Hy Lạp", "Ελληνικά"], ["Croatia", "Hrvatski"], ["Serbia", "Српски"],
-  ["Slovenia", "Slovenščina"], ["Bosnia", "Bosanski"], ["Albania", "Shqip"], ["Bắc Macedonia", "Македонски"],
-  ["Thụy Điển", "Svenska"], ["Na Uy", "Norsk (bokmål)"], ["Đan Mạch", "Dansk"], ["Phần Lan", "Suomi"], ["Iceland", "Íslenska"],
-  ["Estonia", "Eesti"], ["Latvia", "Latviešu"], ["Litva", "Lietuvių"], ["Ukraine", "Українська"], ["Nga", "Русский"],
-  ["Thổ Nhĩ Kỳ", "Türkçe"], ["Malta", "Malti"],
-  ["Ả Rập", "العربية"], ["Ai Cập", "العربية (مصر)"], ["Israel", "עברית"], ["Nam Phi (Afrikaans)", "Afrikaans"],
-  ["Indonesia", "Bahasa Indonesia"], ["Malaysia", "Bahasa Melayu"], ["Việt Nam", "Tiếng Việt"], ["Thái Lan", "ภาษาไทย"],
-  ["Nhật", "日本語"], ["Hàn Quốc", "한국어"], ["Trung Quốc (giản thể)", "简体中文"], ["Đài Loan", "繁體中文"], ["Ấn Độ (Hindi)", "हिन्दी"]];
-document.getElementById("market-list").innerHTML = MARKETS.map(([c, l]) => `<option value="${l}" label="${c}"></option>`).join("");
+const LANGS = [   // [tên tiếng Việt, ngôn ngữ gửi cho Muse]
+  ["Tiếng Anh (Mỹ)", "English (US)"], ["Tiếng Anh (Anh)", "English (UK)"], ["Tiếng Tây Ban Nha", "Spanish"],
+  ["Tiếng Bồ Đào Nha (Brazil)", "Portuguese (Brazil)"], ["Tiếng Bồ Đào Nha (Bồ Đào Nha)", "Portuguese (Portugal)"],
+  ["Tiếng Pháp", "French"], ["Tiếng Đức", "German"], ["Tiếng Ý", "Italian"], ["Tiếng Hà Lan", "Dutch"],
+  ["Tiếng Afrikaans (Nam Phi)", "Afrikaans"], ["Tiếng Zulu", "Zulu"], ["Tiếng Swahili", "Swahili"],
+  ["Tiếng Ba Lan", "Polish"], ["Tiếng Séc", "Czech"], ["Tiếng Slovak", "Slovak"], ["Tiếng Hungary", "Hungarian"],
+  ["Tiếng Romania", "Romanian"], ["Tiếng Bulgaria", "Bulgarian"], ["Tiếng Hy Lạp", "Greek"], ["Tiếng Croatia", "Croatian"],
+  ["Tiếng Serbia", "Serbian"], ["Tiếng Slovenia", "Slovenian"], ["Tiếng Albania", "Albanian"],
+  ["Tiếng Thụy Điển", "Swedish"], ["Tiếng Na Uy", "Norwegian"], ["Tiếng Đan Mạch", "Danish"], ["Tiếng Phần Lan", "Finnish"],
+  ["Tiếng Iceland", "Icelandic"], ["Tiếng Estonia", "Estonian"], ["Tiếng Latvia", "Latvian"], ["Tiếng Litva", "Lithuanian"],
+  ["Tiếng Ukraine", "Ukrainian"], ["Tiếng Nga", "Russian"], ["Tiếng Thổ Nhĩ Kỳ", "Turkish"], ["Tiếng Malta", "Maltese"],
+  ["Tiếng Ả Rập", "Arabic"], ["Tiếng Do Thái", "Hebrew"], ["Tiếng Hindi", "Hindi"], ["Tiếng Indonesia", "Indonesian"],
+  ["Tiếng Mã Lai", "Malay"], ["Tiếng Việt", "Vietnamese"], ["Tiếng Thái", "Thai"], ["Tiếng Nhật", "Japanese"],
+  ["Tiếng Hàn", "Korean"], ["Tiếng Trung (giản thể)", "Simplified Chinese"], ["Tiếng Trung (phồn thể)", "Traditional Chinese"],
+  ["Tiếng Filipino", "Filipino"]];
+document.getElementById("market-list").innerHTML = LANGS.map(([c, l]) => `<option value="${l}" label="${c}"></option>`).join("");
 let _wiSite = 0;
 async function loadImages() {
   const d = await api("GET", "/wp/images");
