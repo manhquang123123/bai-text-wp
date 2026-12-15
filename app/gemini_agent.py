@@ -1074,20 +1074,42 @@ def _execute(name, args, auto, user_text, created):
 
 # ---------------- Gọi Gemini ----------------
 
-def _call(contents, api_key, models, tools=None, system=None):
-    """Trả về (content, model đã dùng). Quá tải/hết quota thì thử model kế."""
+RETRY_WAITS = (15, 45)      # giây nghỉ trước mỗi lần thử lại khi cả các model đều quá tải
+
+
+class _Transient(RuntimeError):
+    """Lỗi tạm thời (quá tải/hết quota theo phút/mạng): đáng thử lại sau ít giây."""
+
+
+def _call(contents, api_key, models, tools=None, system=None, retry=True):
+    """Trả về (content, model đã dùng). Quá tải/hết quota thì thử model kế; nếu cả
+    danh sách đều lỗi tạm thời thì nghỉ rồi thử lại cả danh sách (RETRY_WAITS)."""
+    for attempt in range(len(RETRY_WAITS) + 1):
+        try:
+            return _call_once(contents, api_key, models, tools, system)
+        except _Transient as e:
+            if not retry or attempt >= len(RETRY_WAITS) or _stop.is_set():
+                raise RuntimeError(f"{e} (đã tự thử lại {attempt} lần, bạn thử lại sau ít phút)" if attempt else str(e))
+            wait = RETRY_WAITS[attempt]
+            db.add_log("warn", f"Gemini quá tải/lỗi tạm thời, thử lại sau {wait}s (lần {attempt + 1}/{len(RETRY_WAITS)}).")
+            if _stop.wait(wait):
+                raise RuntimeError(str(e))
+
+
+def _call_once(contents, api_key, models, tools=None, system=None):
     body = {"contents": contents}
     if tools:
         body["tools"] = tools
     if system:
         body["systemInstruction"] = {"parts": [{"text": system}]}
-    error = ""
+    error, transient, hard = "", False, False
     for model in sorted(models, key=lambda m: time.time() - _slow.get(m, 0) < SLOW_MEMORY):
         try:
             r = requests.post(f"{API_BASE}/{model}:generateContent", json=body,
                               headers={"x-goog-api-key": api_key}, timeout=HTTP_TIMEOUT)
         except (requests.Timeout, requests.ConnectionError) as e:
             _slow[model] = time.time()
+            transient = True
             why = "không trả lời kịp" if isinstance(e, requests.Timeout) else "không kết nối được"
             error = f"Gemini {why} ({model})"
             continue
@@ -1102,10 +1124,13 @@ def _call(contents, api_key, models, tools=None, system=None):
             return content, model
         error = f"Gemini báo lỗi {r.status_code} ({model}): {r.text[:300]}"
         if r.status_code not in (404, 429, 500, 503):
+            hard = True
             break
+        if r.status_code != 404:
+            transient = True
         # 429 thường là hạn mức theo phút: 1 phút sau dùng lại được.
         _slow[model] = time.time() - (SLOW_MEMORY - 60 if r.status_code == 429 else 0)
-    raise RuntimeError(error)
+    raise (_Transient if transient and not hard else RuntimeError)(error)
 
 
 def _models(model):
@@ -1129,7 +1154,7 @@ def ask(prompt):
 def test_connection(api_key, model):
     """Chỉ thử đúng model đã nhập. Trả về lỗi | None."""
     try:
-        _call([{"role": "user", "parts": [{"text": "Trả lời: OK"}]}], api_key, [model])
+        _call([{"role": "user", "parts": [{"text": "Trả lời: OK"}]}], api_key, [model], retry=False)
     except (requests.RequestException, RuntimeError) as e:
         return str(e)
     return None
