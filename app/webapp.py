@@ -967,6 +967,8 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError
             except ValueError:
                 raise ApiError("giờ gia hạn phiên phải từ 0 đến 720")
+        if len(str(data.get("wp_caption_prompt") or "")) > 2000:
+            raise ApiError("prompt caption tối đa 2000 ký tự")
         if len(str(data.get("wp_write_prompt") or "")) > 4000:
             raise ApiError("prompt tối đa 4000 ký tự")
         wp_status = str(data.get("wp_status") or "").strip()

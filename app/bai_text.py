@@ -151,9 +151,11 @@ def _build_prompt(caption, language=""):
     base = (db.get_all_settings().get("wp_write_prompt")
            or db.DEFAULT_WP_PROMPT)
     language = language or db.DEFAULT_LANGUAGE
+    cap_rule = (db.get_all_settings().get("wp_caption_prompt") or db.DEFAULT_CAPTION_PROMPT
+                ).replace("{language}", language).strip()
     return (f"{base}{_lang_rule(language)}\n\nCaption gốc:\n\"\"\"\n{caption}\n\"\"\"\n\n"
             "Trả lời ĐÚNG định dạng sau, không thêm chữ nào khác ngoài 3 phần này:\n"
-            f"CAPTION_FB: <caption Facebook bằng {language}: nếu caption gốc đã bằng {language} thì chép NGUYÊN VĂN, không sửa; nếu khác ngôn ngữ thì dịch sát nghĩa, giữ giọng điệu>\n"
+            f"CAPTION_FB: <{cap_rule}>\n"
             f"TIÊU_ĐỀ: <tiêu đề bài viết, 1 dòng>\n{_SPLIT_MARK}\n"
             "<toàn bộ nội dung bài viết, có thể nhiều đoạn>")
 

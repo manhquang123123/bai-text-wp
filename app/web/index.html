@@ -370,6 +370,8 @@
       <input type="file" id="wi-file" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
       <label style="margin-top:10px">Hướng dẫn Muse viết bài WordPress từ caption</label>
       <textarea id="s-wp-prompt" rows="4"></textarea>
+      <label style="margin-top:10px">Hướng dẫn Muse xào lại caption Facebook theo ngôn ngữ site (dùng {language} cho tên ngôn ngữ)</label>
+      <textarea id="s-cap-prompt" rows="3"></textarea>
     </div>
     <div class="card">
       <h3>Bình luận link bài WordPress</h3>
@@ -1057,6 +1059,7 @@ async function loadSettings() {
   $("s-lc-text").value = s.wp_link_comment_text || "";
   await loadSites();
   $("s-wp-prompt").value = s.wp_write_prompt || "";
+  $("s-cap-prompt").value = s.wp_caption_prompt || "";
   $("s-tz").value = s.us_tz || "";
   $("s-jitter").value = s.slot_jitter_minutes || "";
   $("s-batch").value = s.bai_text_batch_size || "";
@@ -1074,7 +1077,7 @@ $("s-wp-test").onclick = async () => {
 };
 $("s-save").onclick = () => api("PUT", "/settings", {
   wp_url: $("s-wp-url").value, wp_user: $("s-wp-user").value, wp_app_password: $("s-wp-app-password").value,
-  wp_status: $("s-wp-status").value, wp_write_prompt: $("s-wp-prompt").value,
+  wp_status: $("s-wp-status").value, wp_write_prompt: $("s-wp-prompt").value, wp_caption_prompt: $("s-cap-prompt").value,
   wp_proxy: $("s-wp-proxy").value, wp_proxy_protocol: $("s-wp-protocol").value, wp_category: $("s-wp-category").value, wp_language: $("s-wp-language").value,
   wp_link_comment_enabled: $("s-lc-on").checked ? "1" : "0", wp_link_comment_text: $("s-lc-text").value,
   us_tz: $("s-tz").value, slot_jitter_minutes: $("s-jitter").value,

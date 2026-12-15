@@ -35,6 +35,11 @@ DEFAULT_WP_PROMPT = (
     "a professional article or blog post\u2014rather than simply copying the original "
     "text. Please refrain from fabricating specific factual data, such as statistics, "
     "citations, or the names of real individuals.")
+DEFAULT_CAPTION_PROMPT = (
+    "Write the Facebook caption in {language}. If the original caption is already in "
+    "{language}, copy it word for word without any change. Otherwise translate it "
+    "faithfully into natural {language}, keeping the same tone, line breaks and meaning, "
+    "without adding or removing information.")
 # Bản mặc định cũ: ai chưa tự sửa thì chuyển sang bản mới khi mở tool.
 OLD_DEFAULT_WP_PROMPTS = (
     "Dưới đây là caption gốc của 1 bài đăng Facebook. Hãy viết tiếp thành 1 bài "
@@ -65,6 +70,7 @@ DEFAULTS = {
     "wp_proxy_protocol": "http",
     "wp_category": "",
     "wp_language": DEFAULT_LANGUAGE,
+    "wp_caption_prompt": DEFAULT_CAPTION_PROMPT,
     "wp_link_comment_enabled": "0",
     "wp_link_comment_text": "Full story: {link}",
     "wp_write_prompt": DEFAULT_WP_PROMPT,
