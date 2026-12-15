@@ -154,7 +154,7 @@ def check(force=False):
             raise ValueError("chưa đặt repo GitHub trong version.json")
         files = _remote_files(_download(slug))
         _verify(files)
-        changed = _diff(files)
+        changed = _diff(files) if _is_newer(files) else []
         notes = ""
         try:
             notes = "; ".join(json.loads(files["version.json"]).get("highlights") or [])[:600]
@@ -173,6 +173,21 @@ def check(force=False):
     return status()
 
 
+def _ver(text):
+    return tuple(int(x) for x in re.findall(r"\d+", str(text or ""))[:4])
+
+
+def _is_newer(files):
+    """Chỉ coi là có bản mới khi số bản trên GitHub lớn hơn bản đang chạy."""
+    try:
+        remote = json.loads(files["version.json"]).get("version")
+        with open(VERSION_FILE, encoding="utf-8") as fh:
+            local = json.load(fh).get("version")
+    except (ValueError, KeyError, OSError):
+        return True
+    return _ver(remote) > _ver(local)
+
+
 def apply():
     """Tải, sao lưu, chép đè. Trả về danh sách file đã đổi. ValueError nếu không làm được."""
     slug = repo()
@@ -185,6 +200,8 @@ def apply():
     try:
         files = _remote_files(_download(slug))
         _verify(files)
+        if not _is_newer(files):
+            return []          # GitHub không mới hơn: không ghi đè bản đang chạy
         changed = _diff(files)
         if not changed:
             return []
