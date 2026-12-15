@@ -35,7 +35,6 @@ ALLOWED_TOP = {"app", "muse2api"}
 ALLOWED_ROOT_FILES = {"version.json", "README.md", ".gitignore", ".gitattributes"}
 SKIP_PARTS = {"data", "venv", "__pycache__", ".git", ".github", "node_modules"}
 SKIP_NAMES = re.compile(r"^(\.env|\.env\..*|.*\.pyc|.*\.log|.*\.db|accounts\.json)$")
-TEXT_EXT = {".py", ".html", ".js", ".json", ".md", ".txt", ".css", ".yml", ".yaml", ".example", ".bat"}
 
 _lock = threading.Lock()
 _state = {"checking": False, "applying": False, "error": "", "available": None,
@@ -84,8 +83,8 @@ def _wanted(rel):
 
 
 def _norm(rel, data):
-    """Bỏ khác biệt xuống dòng Windows/Linux khi so sánh file chữ."""
-    return data.replace(b"\r\n", b"\n") if os.path.splitext(rel)[1].lower() in TEXT_EXT else data
+    """Bỏ khác biệt xuống dòng Windows/Linux khi so sánh file chữ (file không có byte 0)."""
+    return data if b"\0" in data[:8000] else data.replace(b"\r\n", b"\n")
 
 
 def _download(slug):
