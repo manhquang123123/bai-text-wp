@@ -270,7 +270,7 @@
     <div class="card">
       <h3>Danh sách Page</h3>
       <table>
-        <thead><tr><th>Tên</th><th>ID Page</th><th>Trạng thái token</th><th>Nhóm</th><th>Site WordPress</th><th></th></tr></thead>
+        <thead><tr><th>#</th><th>Tên</th><th>ID Page</th><th>Trạng thái token</th><th>Nhóm</th><th>Site WordPress</th><th></th></tr></thead>
         <tbody id="p-rows"></tbody>
       </table>
     </div>
@@ -749,7 +749,7 @@ async function loadPages() {
   for (const p of d.pages) {
     const dead = p.token_state === "dead";
     const tr = document.createElement("tr");
-    tr.innerHTML = `<td>${esc(p.name)}<div class="muted">${esc(p.content_focus || "chưa có định hướng")}</div></td><td class="mono">${esc(p.page_id)}</td>
+    tr.innerHTML = `<td class="mono" title="Mã nội bộ trong tool (trợ lý Gemini gọi là ID)">${p.id}</td><td>${esc(p.name)}<div class="muted">${esc(p.content_focus || "chưa có định hướng")}</div></td><td class="mono">${esc(p.page_id)}</td>
       <td>${dead ? `<span class="badge danger">tạm dừng — ${esc(p.token_why || "")}</span>` : '<span class="badge ok">bình thường</span>'}${p.paused ? ' <span class="badge">ngừng đăng</span>' : ""}</td>
       <td><select data-group="${p.id}">${options([[0, "—"], ..._groups.map(g => [g.id, g.name])], p.group_id)}</select></td>
       <td><select data-site="${p.id}">${options([[0, "Mặc định"], ..._sites.map(s => [s.id, s.url.replace(/^https?:\/\//, "")])], p.wp_site_id)}</select></td>
