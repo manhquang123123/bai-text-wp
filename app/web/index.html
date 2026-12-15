@@ -317,7 +317,7 @@
       <div class="row"><button id="s-wp-test">Kiểm tra kết nối</button><span id="s-wp-result" class="muted"></span></div>
       <label style="margin-top:10px">Ảnh đại diện bài WordPress (mỗi site một ảnh, chỉ cho WordPress, không đăng lên Facebook)</label>
       <div id="wi-list"></div>
-      <datalist id="market-list"><option value="English (US)"><option value="English (UK)"><option value="English (Canada)"><option value="English (Australia)"><option value="Español (México)"><option value="Español (España)"><option value="Español (Latinoamérica)"><option value="Português (Brasil)"><option value="Français (France)"><option value="Deutsch"><option value="Italiano"><option value="Bahasa Indonesia"><option value="Tiếng Việt"><option value="Polski"><option value="Türkçe"><option value="العربية"><option value="ภาษาไทย"></datalist>
+      <datalist id="market-list"></datalist>
       <input type="file" id="wi-file" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
       <label style="margin-top:10px">Hướng dẫn Muse viết bài WordPress từ caption</label>
       <textarea id="s-wp-prompt" rows="4"></textarea>
@@ -971,6 +971,27 @@ function wsEdit(site) {
   $("ws-save").textContent = site ? "Lưu thay đổi" : "+ Thêm site";
   $("ws-new").hidden = !site;
 }
+const MARKETS = [   // [thị trường, ngôn ngữ bài]
+  ["Mỹ", "English (US)"], ["Anh", "English (UK)"], ["Canada", "English (Canada)"], ["Úc", "English (Australia)"],
+  ["New Zealand", "English (New Zealand)"], ["Ireland", "English (Ireland)"], ["Nam Phi", "English (South Africa)"],
+  ["Nigeria", "English (Nigeria)"], ["Kenya", "English (Kenya)"], ["Ghana", "English (Ghana)"], ["Ấn Độ", "English (India)"],
+  ["Philippines", "English (Philippines)"], ["Singapore", "English (Singapore)"],
+  ["Mexico", "Español (México)"], ["Tây Ban Nha", "Español (España)"], ["Argentina", "Español (Argentina)"],
+  ["Colombia", "Español (Colombia)"], ["Chile", "Español (Chile)"], ["Peru", "Español (Perú)"], ["Latinoamérica", "Español (Latinoamérica)"],
+  ["Brazil", "Português (Brasil)"], ["Bồ Đào Nha", "Português (Portugal)"],
+  ["Pháp", "Français (France)"], ["Bỉ (Pháp)", "Français (Belgique)"], ["Thụy Sĩ (Pháp)", "Français (Suisse)"], ["Canada (Pháp)", "Français (Canada)"],
+  ["Đức", "Deutsch (Deutschland)"], ["Áo", "Deutsch (Österreich)"], ["Thụy Sĩ (Đức)", "Deutsch (Schweiz)"],
+  ["Ý", "Italiano"], ["Hà Lan", "Nederlands (Nederland)"], ["Bỉ (Hà Lan)", "Nederlands (België)"],
+  ["Ba Lan", "Polski"], ["Cộng hòa Séc", "Čeština"], ["Slovakia", "Slovenčina"], ["Hungary", "Magyar"],
+  ["Romania", "Română"], ["Bulgaria", "Български"], ["Hy Lạp", "Ελληνικά"], ["Croatia", "Hrvatski"], ["Serbia", "Српски"],
+  ["Slovenia", "Slovenščina"], ["Bosnia", "Bosanski"], ["Albania", "Shqip"], ["Bắc Macedonia", "Македонски"],
+  ["Thụy Điển", "Svenska"], ["Na Uy", "Norsk (bokmål)"], ["Đan Mạch", "Dansk"], ["Phần Lan", "Suomi"], ["Iceland", "Íslenska"],
+  ["Estonia", "Eesti"], ["Latvia", "Latviešu"], ["Litva", "Lietuvių"], ["Ukraine", "Українська"], ["Nga", "Русский"],
+  ["Thổ Nhĩ Kỳ", "Türkçe"], ["Malta", "Malti"],
+  ["Ả Rập", "العربية"], ["Ai Cập", "العربية (مصر)"], ["Israel", "עברית"], ["Nam Phi (Afrikaans)", "Afrikaans"],
+  ["Indonesia", "Bahasa Indonesia"], ["Malaysia", "Bahasa Melayu"], ["Việt Nam", "Tiếng Việt"], ["Thái Lan", "ภาษาไทย"],
+  ["Nhật", "日本語"], ["Hàn Quốc", "한국어"], ["Trung Quốc (giản thể)", "简体中文"], ["Đài Loan", "繁體中文"], ["Ấn Độ (Hindi)", "हिन्दी"]];
+document.getElementById("market-list").innerHTML = MARKETS.map(([c, l]) => `<option value="${l}" label="${c}"></option>`).join("");
 let _wiSite = 0;
 async function loadImages() {
   const d = await api("GET", "/wp/images");
