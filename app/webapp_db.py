@@ -72,7 +72,7 @@ DEFAULTS = {
     "wp_language": DEFAULT_LANGUAGE,
     "wp_caption_prompt": DEFAULT_CAPTION_PROMPT,
     "wp_link_comment_enabled": "0",
-    "wp_link_comment_text": "Full story: {link}",
+    "wp_link_comment_text": "",
     "wp_write_prompt": DEFAULT_WP_PROMPT,
     "tg_enabled": "0",
     "tg_bot_token": "",

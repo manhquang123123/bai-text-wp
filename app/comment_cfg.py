@@ -7,7 +7,7 @@ import webapp_db as db
 
 DEFAULT_LINK_POOL = [
     "**The full story is now available!** 🎉 Enjoy! ❤️\nFULL ENDING 👇\n{link}",
-    "**PART 3 — THE ENDING is live!** 👇 Tap the blue link below to read how it all ends. ❤️\n{link}",
+    "**PART 2 — THE ENDING is live!** 👇 Tap the blue link below to read how it all ends. ❤️\n{link}",
     "The wait is over — **the complete story is here!** 📖 Tap the link below for the full ending. ❤️\nFULL STORY 👇\n{link}",
     "**The ending you've been waiting for!** 🎬 Read the full conclusion here 👇\n{link}",
     "It's here! **The FULL STORY with the ending** — tap the blue link below to keep reading. ❤️📖\n{link}",
@@ -54,10 +54,9 @@ def init():
         s = db.get_all_settings()
         if s["wp_link_comment_enabled"] == "1":
             data = {"link_on": 1}
-            if s["wp_link_comment_text"] != "Full story: {link}":
-                data["link_pool"] = [s["wp_link_comment_text"]]
-            else:
-                data["link_pool"] = ["Full story: {link}"]
+            old = s["wp_link_comment_text"]
+            if "{link}" in old and old != "Full story: {link}":
+                data["link_pool"] = [old]
             db.run("INSERT INTO site_comment_cfg (site_id, data) VALUES (0, ?)", (json.dumps(data),))
 
 
