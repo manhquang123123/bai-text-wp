@@ -1127,15 +1127,15 @@ function renderComments(edit) {     // edit = bản đang sửa dở; trống = 
       <div class="row" style="gap:10px"><button data-padd="${key}">+ Thêm mẫu</button>
         <button data-ptr="${key}">🌐 Dịch bằng Muse sang ${esc(_cm.language)}</button><button data-preset="${key}">Khôi phục mặc định</button></div></div>`;
   $("cm-body").innerHTML = `
-    <label class="inline"><input type="checkbox" data-k="link_on" ${chk(c.link_on)}> <b>Comment link bài WordPress</b> sau khi bài lên Facebook</label>
-    <div class="row" style="margin:10px 0 6px">Gắn link sau <input type="number" data-k="link_min" value="${c.link_min}" min="0" style="width:90px"> đến <input type="number" data-k="link_max" value="${c.link_max}" min="0" style="width:90px"> phút <span class="muted">(random mỗi bài; nếu bật "gắn sớm" thì đây là hạn chậm nhất)</span></div>
-    <div class="row" style="margin-bottom:10px"><label class="inline"><input type="checkbox" data-k="smart_on" ${chk(c.smart_on)}> Gắn link sớm khi bài có tương tác — cứ</label>
-      <input type="number" data-k="smart_check" value="${c.smart_check}" min="5" style="width:80px"> phút kiểm tra bằng token Page; từ
+    <label class="inline"><input type="checkbox" data-k="link_on" ${chk(c.link_on)}> <b>Tự động comment link bài WordPress</b> vào bài Facebook</label>
+    <div class="row" style="margin:10px 0 6px">⏱ Không comment ngay. Chờ ngẫu nhiên từ <input type="number" data-k="link_min" value="${c.link_min}" min="0" style="width:90px"> đến <input type="number" data-k="link_max" value="${c.link_max}" min="0" style="width:90px"> phút kể từ lúc bài lên Facebook rồi mới comment (mỗi bài một số phút khác nhau; đặt 0 và 0 để comment ngay).</div>
+    <div class="row" style="margin-bottom:10px"><label class="inline"><input type="checkbox" data-k="smart_on" ${chk(c.smart_on)}> <b>Comment link sớm hơn nếu bài có tương tác:</b> cứ mỗi</label>
+      <input type="number" data-k="smart_check" value="${c.smart_check}" min="5" style="width:80px"> phút, tool dùng token Page xem bài; bài đạt
       <input type="number" data-k="smart_likes" value="${c.smart_likes}" min="0" style="width:80px"> cảm xúc hoặc
-      <input type="number" data-k="smart_comments" value="${c.smart_comments}" min="0" style="width:80px"> bình luận thì gắn link luôn</div>
+      <input type="number" data-k="smart_comments" value="${c.smart_comments}" min="0" style="width:80px"> bình luận thì comment link ngay, không chờ hết số phút ở trên. Bài chưa có tương tác vẫn được comment khi hết số phút đó.</div>
     ${pool("link", "Mẫu comment link", "Mỗi mẫu phải chứa {link} — chỗ chèn link bài WP.")}
-    <div class="sub"><label class="inline"><input type="checkbox" data-k="bait_on" ${chk(c.bait_on)}> <b>Comment câu tương tác</b> sau khi bài lên</label>
-      <span style="margin-left:12px">sau <input type="number" data-k="bait_delay" value="${c.bait_delay}" min="0" style="width:80px"> giây</span></div>
+    <div class="sub"><label class="inline"><input type="checkbox" data-k="bait_on" ${chk(c.bait_on)}> <b>Comment câu tương tác</b></label>
+      <span style="margin-left:12px">đăng sau khi bài lên Facebook <input type="number" data-k="bait_delay" value="${c.bait_delay}" min="0" style="width:80px"> giây</span></div>
     ${pool("bait", "Mẫu câu tương tác")}
     <div class="sub"><label class="inline"><input type="checkbox" data-k="extra_on" ${chk(c.extra_on)}> <b>Chèn thêm chữ ở cuối bài đăng Facebook</b></label>
       <input data-k="extra_text" value="${esc(c.extra_text)}" style="margin-top:8px"></div>
