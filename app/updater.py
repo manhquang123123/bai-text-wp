@@ -87,19 +87,62 @@ def _norm(rel, data):
     return data if b"\0" in data[:8000] else data.replace(b"\r\n", b"\n")
 
 
-def _download(slug):
-    r = requests.get(f"https://codeload.github.com/{slug}/zip/refs/heads/{BRANCH}",
-                     timeout=60, stream=True, headers={"User-Agent": "bai-text-wp-updater"})
-    if r.status_code == 404:
-        raise ValueError("không thấy repo hoặc nhánh main trên GitHub (repo phải để công khai)")
+HEADERS = {"User-Agent": "bai-text-wp-updater"}
+
+
+def _zip_from_url(url):
+    r = requests.get(url, timeout=60, stream=True, headers=HEADERS)
     if r.status_code != 200:
-        raise ValueError(f"GitHub trả lỗi {r.status_code}")
+        raise ValueError(f"{r.status_code}")
     buf = io.BytesIO()
     for chunk in r.iter_content(65536):
         buf.write(chunk)
         if buf.tell() > MAX_ZIP_BYTES:
             raise ValueError("bản tải về quá lớn, bỏ qua")
     return zipfile.ZipFile(buf)
+
+
+def _zip_from_jsdelivr(slug):
+    """Luồng phụ 2: CDN jsDelivr (không dính giới hạn của github.com). Tải riêng từng file
+    được phép rồi gói lại thành zip giống bản của GitHub."""
+    r = requests.get(f"https://data.jsdelivr.com/v1/packages/gh/{slug}@{BRANCH}?structure=flat",
+                     timeout=30, headers=HEADERS)
+    if r.status_code != 200:
+        raise ValueError(f"{r.status_code}")
+    names = [f["name"].lstrip("/") for f in r.json().get("files", []) if _wanted(f["name"].lstrip("/"))]
+    if not names:
+        raise ValueError("không có file")
+    total = 0
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for name in names:
+            fr = requests.get(f"https://cdn.jsdelivr.net/gh/{slug}@{BRANCH}/{name}", timeout=30, headers=HEADERS)
+            if fr.status_code != 200:
+                raise ValueError(f"{fr.status_code} {name}")
+            total += len(fr.content)
+            if total > MAX_ZIP_BYTES:
+                raise ValueError("bản tải về quá lớn, bỏ qua")
+            z.writestr(f"{slug.split('/')[-1]}-{BRANCH}/{name}", fr.content)
+    buf.seek(0)
+    return zipfile.ZipFile(buf)
+
+
+def _download(slug):
+    """Thử lần lượt 3 nguồn; nguồn trước bị giới hạn/lỗi thì chuyển sang nguồn sau."""
+    sources = (
+        ("GitHub codeload", lambda: _zip_from_url(f"https://codeload.github.com/{slug}/zip/refs/heads/{BRANCH}")),
+        ("GitHub archive", lambda: _zip_from_url(f"https://github.com/{slug}/archive/refs/heads/{BRANCH}.zip")),
+        ("jsDelivr", lambda: _zip_from_jsdelivr(slug)),
+    )
+    errors = []
+    for name, fetch in sources:
+        try:
+            return fetch()
+        except (ValueError, requests.RequestException, zipfile.BadZipFile) as e:
+            errors.append(f"{name}: {e}")
+    if all(x.endswith(": 404") for x in errors):
+        raise ValueError("không thấy repo hoặc nhánh main trên GitHub (repo phải để công khai)")
+    raise ValueError("không tải được từ cả 3 nguồn — " + "; ".join(errors))
 
 
 def _remote_files(z):

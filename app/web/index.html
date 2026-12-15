@@ -194,7 +194,8 @@
       <h3>Bài đã cào</h3>
       <div class="row" style="margin-bottom:8px">
         <button id="r-refresh">↻ Tải lại</button>
-        <button class="danger" id="r-clear">Xoá hết</button>
+        <button class="danger" id="r-clear">Dọn</button>
+        <select id="r-page" style="width:auto"><option value="">Tất cả các page</option></select>
         <select id="r-sort" style="width:auto"><option value="new">Mới nhất</option><option value="score">Nổi bật nhất</option></select>
       </div>
       <table>
@@ -558,7 +559,13 @@ async function loadReels() {
   if (!_savingHidden) $("r-hidden").checked = d.hidden;
   $("r-job").textContent = d.job.running ? `Đang chạy: ${d.job.message}` : (d.job.error ? "Lỗi: " + d.job.error : "");
   const rows = $("r-rows"); rows.innerHTML = "";
-  const items = $("r-sort").value === "score" ? [...d.items].sort((a, b) => (b.score || 0) - (a.score || 0)) : d.items;
+  const sel = $("r-page"), cur = sel.value;           // danh sách Page nguồn đã cào, giữ lựa chọn hiện tại
+  const srcs = [...new Map(d.items.map(i => [i.page_slug, i.page_name || i.page_slug])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  sel.innerHTML = `<option value="">Tất cả các page</option>` + srcs.map(([s, n]) => `<option value="${esc(s)}">${esc(n)}</option>`).join("");
+  sel.value = srcs.some(([s]) => s === cur) ? cur : "";
+  $("r-clear").textContent = sel.value ? "Dọn page này" : "Dọn";
+  const shown = sel.value ? d.items.filter(i => i.page_slug === sel.value) : d.items;
+  const items = $("r-sort").value === "score" ? [...shown].sort((a, b) => (b.score || 0) - (a.score || 0)) : shown;
   for (const r of items) {
     const tr = document.createElement("tr");
     tr.innerHTML = `<td>${esc(r.page_name || r.page_slug)}</td>
@@ -571,14 +578,18 @@ async function loadReels() {
     rows.appendChild(tr);
   }
 }
-$("r-sort").onchange = $("r-refresh").onclick = () => loadReels().catch(e => toast(e.message, true));
+$("r-page").onchange = $("r-sort").onchange = $("r-refresh").onclick = () => loadReels().catch(e => toast(e.message, true));
 $("r-login").onclick = () => api("POST", "/posts/login", { proxy: $("r-proxy").value })
   .then(() => toast("Đã mở cửa sổ đăng nhập — đăng nhập xong thì đóng cửa sổ đó.")).catch(e => toast(e.message, true));
 $("r-scan").onclick = () => api("POST", "/posts/scan", {
   links: $("r-links").value, max_posts: Number($("r-max").value) || 50, proxy: $("r-proxy").value,
 }).then(() => { toast("Đã bắt đầu cào."); loadReels(); }).catch(e => toast(e.message, true));
 $("r-stop").onclick = () => api("POST", "/posts/stop").then(loadReels).catch(e => toast(e.message, true));
-$("r-clear").onclick = () => { if (confirm("Xoá hết bài đã cào?")) api("DELETE", "/posts").then(loadReels).catch(e => toast(e.message, true)); };
+$("r-clear").onclick = () => {          // đang lọc Page nào thì dọn Page đó, "Tất cả" thì dọn hết
+  const sel = $("r-page"), slug = sel.value, name = sel.selectedOptions[0].textContent;
+  if (!confirm(slug ? `Dọn các bài đã cào của Page "${name}"?` : "Dọn TẤT CẢ bài đã cào của mọi Page?")) return;
+  api("DELETE", "/posts" + (slug ? `?page=${encodeURIComponent(slug)}` : "")).then(loadReels).catch(e => toast(e.message, true));
+};
 $("r-rows").onclick = async e => {
   const t = e.target.closest("button[data-tog]");
   if (t) { _capOpen.has(t.dataset.tog) ? _capOpen.delete(t.dataset.tog) : _capOpen.add(t.dataset.tog); return loadReels().catch(() => {}); }

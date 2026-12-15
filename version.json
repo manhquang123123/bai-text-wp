@@ -1,7 +1,8 @@
 {
-  "version": "1.4.0",
+  "version": "1.5.0",
   "repo": "manhquang123123/bai-text-wp",
   "highlights": [
-    "Mỗi site WordPress có 'Thị trường' (mặc định English US): Muse dịch và viết lại caption Facebook lẫn bài WordPress theo thị trường; caption đã đúng ngôn ngữ thì giữ nguyên văn."
+    "Cập nhật tải từ 3 nguồn (GitHub codeload, GitHub archive, jsDelivr) nên không lo giới hạn tải.",
+    "Bài đã cào: lọc theo Page nguồn, nút Dọn theo Page đang chọn (hoặc tất cả)."
   ]
 }
