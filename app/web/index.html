@@ -267,10 +267,28 @@
       </div>
       <button class="primary" id="p-add">+ Thêm Page</button>
     </div>
+    <div class="card" id="ft-card">
+      <h3>Lấy token Page từ token tài khoản</h3>
+      <p class="muted">Dán token tài khoản (Graph API Explorer) + App ID/Secret để kiểm tra token, đổi token dài hạn 60 ngày, hoặc đổi thành token Page vĩnh viễn rồi thêm Page luôn.</p>
+      <label>Token tài khoản hoặc token Page</label>
+      <textarea id="ft-token" rows="2" placeholder="EAAB..."></textarea>
+      <div class="grid">
+        <div><label>App ID</label><input id="ft-app" autocomplete="off"></div>
+        <div><label>App Secret (nhập 1 lần, tool tự lưu)</label><input id="ft-secret" type="password" autocomplete="new-password"></div>
+        <div><label>Cookie (tuỳ chọn)</label><input id="ft-cookies" autocomplete="off"></div>
+        <div><label>Proxy (tuỳ chọn)</label><input id="ft-proxy" autocomplete="off"></div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button id="ft-check">Kiểm tra token</button>
+        <button id="ft-long">Đổi → token dài hạn (60 ngày)</button>
+        <button id="ft-page" class="primary">Đổi → token Page vĩnh viễn</button>
+      </div>
+      <div id="ft-result" style="margin-top:12px"></div>
+    </div>
     <div class="card">
       <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
         <h3 style="margin:0">Danh sách Page <span id="p-count" class="muted" style="font-weight:normal"></span></h3>
-        <input id="p-search" type="search" placeholder="Tìm theo # , ID Page hoặc tên Page" style="max-width:320px">
+        <input id="p-search" type="search" placeholder="Tìm theo #, ID Page hoặc tên Page" style="flex:0 0 420px;width:420px;max-width:100%">
       </div>
       <table>
         <thead><tr><th>#</th><th>Tên</th><th>ID Page</th><th>Trạng thái token</th><th>Nhóm</th><th>Site WordPress</th><th></th></tr></thead>
@@ -777,6 +795,77 @@ function filterPages() {
   $("p-count").textContent = rows.length ? (q ? `(${shown}/${rows.length})` : `(${rows.length})`) : "";
 }
 $("p-search").oninput = filterPages;
+// ---- Công cụ token Facebook ----
+let _ftPages = [], _ftLong = "";
+const _ftVals = () => ({ token: $("ft-token").value, app_id: $("ft-app").value, app_secret: $("ft-secret").value,
+                         cookies: $("ft-cookies").value, proxy: $("ft-proxy").value });
+async function ftLoad() {
+  try {
+    const d = await api("GET", "/fbtool/form"), f = d.form;
+    $("ft-token").value = f.fbtool_token; $("ft-app").value = f.fbtool_app_id;
+    $("ft-cookies").value = f.fbtool_cookies; $("ft-proxy").value = f.fbtool_proxy;
+    $("ft-secret").placeholder = d.has_secret ? "Đã lưu — để trống để giữ" : "";
+  } catch (e) { /* chưa tải được */ }
+}
+async function ftSave() {
+  const v = _ftVals();
+  await api("PUT", "/fbtool/form", { fbtool_token: v.token, fbtool_app_id: v.app_id, fbtool_app_secret: v.app_secret,
+                                     fbtool_cookies: v.cookies, fbtool_proxy: v.proxy });
+  if (v.app_secret) { $("ft-secret").value = ""; $("ft-secret").placeholder = "Đã lưu — để trống để giữ"; }
+}
+const _ftShort = t => t.length > 24 ? t.slice(0, 12) + "…" + t.slice(-6) : t;
+async function ftCopy(tok) {
+  try { await navigator.clipboard.writeText(tok); toast("Đã copy token."); } catch (e) { toast("Không copy được.", true); }
+}
+async function ftRun(action, render, btn) {
+  const box = $("ft-result"); box.innerHTML = '<span class="muted">Đang chạy…</span>';
+  btn.disabled = true;
+  try { await ftSave(); render(await api("POST", "/fbtool/" + action, _ftVals())); }
+  catch (e) { box.innerHTML = `<span style="color:var(--danger,#e55)">${esc(e.message)}</span>`; }
+  finally { btn.disabled = false; }
+}
+$("ft-check").onclick = e => ftRun("check", d => {
+  const yes = v => v ? "✅" : "❌";
+  let h = d.me ? `<div><b>${esc(d.me.name)}</b> (id ${esc(d.me.id)}) — ${d.is_page_token ? "đây là <b>token Page</b>" + (d.me.category ? " · " + esc(d.me.category) : "") : "đây là <b>token tài khoản</b>"}</div>`
+                : `<div style="color:var(--danger,#e55)">Token không dùng được: ${esc(d.me_error)}</div>`;
+  if (d.permissions) h += `<div style="margin-top:6px"><b>Quyền:</b> ` + Object.entries(d.permissions).map(([k, v]) => `${yes(v)} ${esc(k)}`).join(" · ") + "</div>";
+  if (d.permissions_error) h += `<div class="muted">Không đọc được quyền: ${esc(d.permissions_error)}</div>`;
+  if (d.pages) h += `<div style="margin-top:6px"><b>Page quản lý (${d.pages.length}):</b></div>` + d.pages.map(p => `<div class="muted">• ${esc(p.name)} (id ${esc(p.id)}) — ${p.tasks.includes("CREATE_CONTENT") ? "đăng bài được" : "<b>không có quyền đăng</b>"}</div>`).join("");
+  if (d.pages_error) h += `<div class="muted">Không liệt kê được Page: ${esc(d.pages_error)}</div>`;
+  if (d.debug) h += `<div style="margin-top:6px"><b>Hạn token:</b> ${esc(d.debug.expires)} — App: ${esc(d.debug.app || "")} — ${d.debug.is_valid ? "còn hiệu lực" : "<b>không hợp lệ</b>"}</div>`;
+  if (d.debug_error) h += `<div class="muted">Không kiểm tra được hạn (cần App ID/Secret đúng): ${esc(d.debug_error)}</div>`;
+  $("ft-result").innerHTML = h;
+}, e.target);
+$("ft-long").onclick = e => ftRun("exchange-long", d => {
+  _ftLong = d.long_token;
+  $("ft-result").innerHTML = `<div><b>Token dài hạn</b> — hết hạn: ${esc(d.expires)}</div><div class="mono">${esc(_ftShort(d.long_token))}</div>
+    <div class="row" style="margin-top:6px"><button id="ft-copy-long">Copy token</button><button id="ft-use-long">Dán vào ô token</button></div>`;
+  $("ft-copy-long").onclick = () => ftCopy(_ftLong);
+  $("ft-use-long").onclick = () => { $("ft-token").value = _ftLong; toast("Đã dán."); };
+}, e.target);
+$("ft-page").onclick = e => ftRun("exchange-page", d => {
+  _ftPages = d.pages;
+  $("ft-result").innerHTML = !d.pages.length ? '<span class="muted">Tài khoản này không quản lý Page nào.</span>' : d.pages.map((p, i) => `
+    <div class="sub" style="margin-bottom:8px"><b>${esc(p.name)}</b> (id ${esc(p.id)}) ${esc(p.category)}
+      ${p.never_expires ? '<span class="badge ok">không hết hạn</span>' : p.never_expires === false ? '<span class="badge danger">CÓ hạn</span>' : ""}
+      ${p.usable ? "" : '<span class="badge danger">không có quyền đăng</span>'}
+      <div class="mono muted">${esc(_ftShort(p.token))}</div>
+      <div class="row" style="margin-top:6px"><button data-ftcopy="${i}">Copy token</button>
+        <button class="primary" data-ftsave="${i}">${p.app_page_id ? "Lưu token vào Page này" : "Thêm Page này + lưu token"}</button></div></div>`).join("");
+}, e.target);
+$("ft-result").onclick = async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  try {
+    if (b.dataset.ftcopy !== undefined) return ftCopy(_ftPages[+b.dataset.ftcopy].token);
+    if (b.dataset.ftsave === undefined) return;
+    const p = _ftPages[+b.dataset.ftsave];
+    if (p.app_page_id) await api("PUT", "/pages/" + p.app_page_id, { token: p.token });
+    else await api("POST", "/pages", { name: p.name, page_id: p.id, token: p.token, cookies: $("ft-cookies").value, proxy: $("ft-proxy").value });
+    toast(p.app_page_id ? "Đã lưu token vào Page." : "Đã thêm Page."); loadPages();
+    p.app_page_id = p.app_page_id || true; b.textContent = "Đã lưu ✓"; b.disabled = true;
+  } catch (err) { toast(err.message, true); }
+};
+ftLoad();
 $("p-add").onclick = async () => {
   try {
     await api("POST", "/pages", {

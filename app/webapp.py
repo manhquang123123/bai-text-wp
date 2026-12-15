@@ -49,6 +49,7 @@ import agent_skills
 import updater
 import wp_image
 import comment_cfg
+import fb_token_tool
 import gemini_agent
 import muse2api_link
 import paths
@@ -210,6 +211,7 @@ class Handler(BaseHTTPRequestHandler):
             (r"/wp/sites(?:/(\d+))?", self._wp_sites),
             (r"/wp/images(?:/(\d+))?", self._wp_images),
             (r"/wp/comments(?:/(\d+)(?:/(translate))?)?", self._wp_comments),
+            (r"/fbtool/(form|check|exchange-long|exchange-page)", self._fbtool),
             (r"/wp/test", self._wp_test),
             (r"/telegram(?:/(test|detect))?", self._telegram),
             (r"/agent/messages", self._agent_messages),
@@ -672,6 +674,47 @@ class Handler(BaseHTTPRequestHandler):
 
     # ---------------- WordPress ----------------
 
+    def _fbtool(self, method, action, query, data):
+        """Công cụ token Facebook (kiểm tra / đổi dài hạn / đổi token Page vĩnh viễn)."""
+        keys = ("fbtool_token", "fbtool_app_id", "fbtool_app_secret", "fbtool_cookies", "fbtool_proxy")
+        saved = db.get_all_settings()
+        if action == "form":
+            if method == "GET":
+                form = {k: saved[k] for k in keys if k != "fbtool_app_secret"}
+                return self._ok(form=form, has_secret=bool(saved["fbtool_app_secret"]))
+            if method != "PUT":
+                raise ApiError("method không hỗ trợ", status=405)
+            new = {k: str(data.get(k) or "").strip() for k in keys}
+            if not new["fbtool_app_secret"]:        # để trống = giữ secret đã lưu
+                new.pop("fbtool_app_secret")
+            if any(len(v) > 4000 for v in new.values()):
+                raise ApiError("nội dung quá dài")
+            db.set_settings(new)
+            return self._ok()
+        if method != "POST":
+            raise ApiError("method không hỗ trợ", status=405)
+        token = fb_token_tool.clean_token(data.get("token"))
+        if not token:
+            raise ApiError("chưa dán token")
+        app_id = str(data.get("app_id") or "").strip()
+        app_secret = str(data.get("app_secret") or "").strip() or saved["fbtool_app_secret"]
+        cookies = str(data.get("cookies") or "").strip()
+        proxies = fb_api.build_proxies(str(data.get("proxy") or "").strip(), "http")
+        try:
+            if action == "check":
+                return self._ok(**fb_token_tool.check(token, app_id, app_secret, cookies, proxies))
+            if action == "exchange-long":
+                new, expires, days = fb_token_tool.exchange_long(token, app_id, app_secret, cookies, proxies)
+                return self._ok(long_token=new, expires=expires, days=days)
+            pages = fb_token_tool.exchange_pages(token, app_id, app_secret, cookies, proxies)
+        except fb_token_tool.ToolError as e:
+            raise ApiError(str(e))
+        have = {str(p["page_id"]): p["id"] for p in db.list_pages()}
+        for p in pages:
+            p["app_page_id"] = have.get(p["id"])
+        db.add_log("info", f"Công cụ token FB: đổi token Page — {len(pages)} Page.")
+        return self._ok(pages=pages)
+
     def _wp_comments(self, method, site_id, action, query, data):
         """Bình luận link / câu tương tác / chèn chữ cuối bài, riêng từng site (0 = mặc định)."""
         sites = [(0, db.wp_config()["url"] or "Site mặc định", db.get_all_settings()["wp_language"])] + [
@@ -764,7 +807,7 @@ class Handler(BaseHTTPRequestHandler):
     def _other(self, method, name, action, query, data):
         if name == "settings" and action is None:
             if method == "GET":
-                return self._ok(settings=db.get_all_settings())
+                return self._ok(settings={**db.get_all_settings(), "fbtool_app_secret": ""})
             if method == "PUT":
                 return self._settings_save(data)
         if name == "logs" and action is None:
