@@ -49,6 +49,15 @@ MAX_ITEMS, MAX_LEN = 40, 1000
 
 
 def init():
+    # Bản đầu từng lưu nhầm "Full story: {link}" làm mẫu riêng: bỏ đi để dùng 8 mẫu mặc định.
+    for row in db.run("SELECT site_id, data FROM site_comment_cfg", fetch=True):
+        try:
+            data = json.loads(row["data"])
+        except ValueError:
+            continue
+        if data.get("link_pool") == ["Full story: {link}"]:
+            del data["link_pool"]
+            db.run("UPDATE site_comment_cfg SET data = ? WHERE site_id = ?", (json.dumps(data), row["site_id"]))
     # Người dùng cũ: giữ cài đặt bình luận link toàn cục cho site mặc định.
     if not db.run("SELECT 1 FROM site_comment_cfg WHERE site_id = 0", fetch=True):
         s = db.get_all_settings()
