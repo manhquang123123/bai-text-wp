@@ -54,10 +54,12 @@
   .cap-text.open { display: block; max-height: 480px; overflow: auto; }
   .stats { display: grid; grid-template-columns: auto auto auto auto; gap: 0 10px; font-size: 12px; white-space: nowrap; }
   .stats b { text-align: right; font-weight: 600; }
+  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 18px; margin-top: 18px; }
+  .two > .sub { margin-top: 0; }
   .sub { border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-top: 18px; }
   .sub h4 { margin: 0 0 12px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
   .sub > summary { cursor: pointer; }
-  .opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px 24px; align-items: center; }
+  .opts { display: grid; grid-template-columns: 1fr; gap: 14px; align-items: center; }
   #rv-rows td { padding: 10px 8px; vertical-align: middle; }
   .acts { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
   button.mini { padding: 2px 8px; font-size: 12px; margin-top: 4px; }
@@ -190,16 +192,7 @@
         <span id="r-job" class="muted"></span>
       </div>
 
-      <div class="sub">
-        <h4>Tốc độ &amp; kiểu chạy</h4>
-        <div class="opts">
-          <label class="inline"><input type="checkbox" id="r-block"> Tắt load ảnh/video/font</label>
-          <label class="inline" title="Cửa sổ nằm ngoài màn hình"><input type="checkbox" id="r-hidden"> Chạy ẩn</label>
-          <label class="inline" title="Bỏ bài cũ khỏi trang khi cuộn"><input type="checkbox" id="r-trim"> Dọn DOM cũ (nhanh hơn)</label>
-          <label class="inline">Số Page chạy cùng lúc <input id="r-conc" type="number" min="1" max="5" style="width:70px"></label>
-        </div>
-      </div>
-
+      <div class="two">
       <div class="sub">
         <h4>Tài khoản Facebook dùng để cào</h4>
         <div style="display:inline-block;max-width:100%">      <!-- ô proxy rộng đúng bằng hàng 2 nút -->
@@ -211,6 +204,18 @@
           </div>
         </div>
         <p class="muted" id="r-main-info" style="margin-top:10px"></p>
+      </div>
+
+      <div class="sub">
+        <h4>Tốc độ &amp; kiểu chạy</h4>
+        <div class="opts">
+          <label class="inline"><input type="checkbox" id="r-block"> Tắt load ảnh/video/font</label>
+          <label class="inline" title="Cửa sổ nằm ngoài màn hình"><input type="checkbox" id="r-hidden"> Chạy ẩn</label>
+          <label class="inline" title="Bỏ bài cũ khỏi trang khi cuộn"><input type="checkbox" id="r-trim"> Dọn DOM cũ (nhanh hơn)</label>
+          <label class="inline">Số Page chạy cùng lúc <input id="r-conc" type="number" min="1" max="5" style="width:70px"></label>
+        </div>
+      </div>
+
       </div>
 
       <details open class="sub">
