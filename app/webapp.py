@@ -197,7 +197,7 @@ class Handler(BaseHTTPRequestHandler):
             (r"/bai-text/autopilot", self._bai_text_autopilot),
             (r"/bai-text(?:/(\d+)(?:/(approve|remake|retry))?)?", self._bai_text),
             (r"/posts/vias(?:/(\d+)(?:/(login|cookie))?)?", self._posts_vias),
-            (r"/posts(?:/(login|cookie|scan|stop))?", self._posts),
+            (r"/posts(?:/(login|cookie|scan|stop|logout))?", self._posts),
             (r"/pages/check-proxies", self._pages_check_proxies),
             (r"/pages/(\d+)/stats(?:/(analyze))?", self._page_stats),
             (r"/pages(?:/(\d+)(?:/(test-token|next-slot|heal|resume))?)?",
@@ -369,6 +369,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._ok(items=fb_posts.list_posts(), job=fb_posts.status(),
                             proxy=db.get_all_settings()["scrape_proxy"],
                             hidden=db.get_all_settings()["scrape_headless"] == "1",
+                            options={k: db.get_all_settings()[k] for k in (
+                                "scrape_block_media", "scrape_trim_dom", "scrape_concurrent",
+                                "scrape_use_main", "scrape_keepalive_hours")},
+                            main={"logged": os.path.isdir(os.path.join(fb_posts.PROFILE_DIR, "Default")),
+                                  "keepalive": fb_posts.keepalive_state().get(fb_posts.MAIN)},
                             vias=fb_posts.list_vias())
         if action is None and method == "DELETE":
             if fb_posts.status()["running"]:
@@ -377,6 +382,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._ok()
         if action == "stop" and method == "POST":
             fb_posts.stop()
+            return self._ok()
+        if action == "logout" and method == "POST":
+            try:
+                fb_posts.logout_main()
+            except ValueError as e:
+                raise ApiError(str(e))
             return self._ok()
         if action in ("login", "cookie", "scan") and method == "POST":
             return self._posts_start(action, data)
@@ -456,7 +467,7 @@ class Handler(BaseHTTPRequestHandler):
                 except ValueError as e:
                     raise ApiError(str(e))
             name = str(data.get("name", via["name"]) or "").strip() or via["name"]
-            fb_posts.update_via(via["id"], name, proxy)
+            fb_posts.update_via(via["id"], name, proxy, data.get("enabled"))
             return self._ok()
         if action is None and method == "DELETE":
             if fb_posts.status()["running"]:
@@ -946,6 +957,16 @@ class Handler(BaseHTTPRequestHandler):
         cooldown = str(data.get("bai_text_batch_cooldown_seconds") or "").strip()
         if cooldown and not (cooldown.isdigit() and int(cooldown) <= 3600):
             raise ApiError("thời gian nghỉ giữa đợt phải từ 0 đến 3600 giây")
+        conc = str(data.get("scrape_concurrent") or "").strip()
+        if conc and not (conc.isdigit() and 1 <= int(conc) <= fb_posts.MAX_CONCURRENCY):
+            raise ApiError(f"số Page cào cùng lúc phải từ 1 đến {fb_posts.MAX_CONCURRENCY}")
+        hours = str(data.get("scrape_keepalive_hours") or "").strip()
+        if hours:
+            try:
+                if not 0 <= float(hours) <= 720:
+                    raise ValueError
+            except ValueError:
+                raise ApiError("giờ gia hạn phiên phải từ 0 đến 720")
         if len(str(data.get("wp_write_prompt") or "")) > 4000:
             raise ApiError("prompt tối đa 4000 ký tự")
         wp_status = str(data.get("wp_status") or "").strip()
@@ -1022,6 +1043,8 @@ def main():
     threading.Thread(target=muse2api_link.ensure_running, daemon=True).start()
     bai_text.start()
     gemini_agent.start()
+    threading.Thread(target=fb_posts.keepalive_loop, args=(threading.Event(),), daemon=True,
+                     name="fb-keepalive").start()
     threading.Thread(target=updater.auto_check_loop, args=(threading.Event(),), daemon=True,
                      name="update-check").start()
     if db.get_all_settings()["worker_autostart"] == "1":

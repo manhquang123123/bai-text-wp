@@ -1,8 +1,7 @@
 {
-  "version": "1.5.0",
+  "version": "1.6.0",
   "repo": "manhquang123123/bai-text-wp",
   "highlights": [
-    "Cập nhật tải từ 3 nguồn (GitHub codeload, GitHub archive, jsDelivr) nên không lo giới hạn tải.",
-    "Bài đã cào: lọc theo Page nguồn, nút Dọn theo Page đang chọn (hoặc tất cả)."
+    "Cào bài Page: kho via (mỗi via 1 luồng, tắt/bật, proxy riêng), nạp cookie, các tick tắt load ảnh/video/font, chạy ẩn, dọn DOM cũ, số Page chạy cùng lúc, tự gia hạn phiên."
   ]
 }

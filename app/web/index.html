@@ -174,21 +174,47 @@
   <!-- ======================== Cào bài Page ======================== -->
   <section id="view-reels" hidden>
     <div class="card">
-      <h3>Cào bài viết (status) của Page khác</h3>
-      <p class="muted">Chỉ cào bài chữ, không cào Reel/video.</p>
-      <textarea id="r-links" rows="3" placeholder="https://www.facebook.com/<trang>&#10;Mỗi dòng 1 link Page"></textarea>
-      <div class="grid" style="margin-top:10px">
-        <div><label>Số bài tối đa / Page</label><input id="r-max" type="number" value="50" min="1"></div>
-        <div><label>Proxy (tuỳ chọn)</label><input id="r-proxy" placeholder="host:port hoặc host:port:user:pass"></div>
+      <h3>Bảng điều khiển cào Page</h3>
+      <p class="muted">Chỉ cào bài chữ, không cào Reel/video. Không ra bài: xem <code>data/debug/</code>.</p>
+      <textarea id="r-links" rows="3" placeholder="Link hoặc slug Page, mỗi dòng 1 Page&#10;vd: https://www.facebook.com/lowkeymachado"></textarea>
+      <div class="row" style="margin-top:10px">
+        <label class="inline" style="margin:0">Bài tối đa/Page <input id="r-max" type="number" value="50" min="1" style="width:80px"></label>
+        <label class="inline" style="margin:0"><input type="checkbox" id="r-block"> Tắt load ảnh/video/font</label>
+        <label class="inline" style="margin:0" title="Cửa sổ nằm ngoài màn hình"><input type="checkbox" id="r-hidden"> Chạy ẩn</label>
+        <label class="inline" style="margin:0" title="Bỏ bài cũ khỏi trang khi cuộn"><input type="checkbox" id="r-trim"> Dọn DOM cũ (nhanh hơn)</label>
       </div>
       <div class="row">
-        <button id="r-login">Đăng nhập Facebook (profile chính)</button>
+        <label class="inline" style="margin:0">Số Page chạy cùng lúc <input id="r-conc" type="number" min="1" max="5" style="width:70px"></label>
         <button class="primary" id="r-scan">Bắt đầu cào</button>
-        <button class="danger" id="r-stop">Dừng</button>
-        <label class="inline" style="margin:0" title="Áp dụng từ lần cào kế tiếp, kể cả khi Gemini tự cào"><input type="checkbox" id="r-hidden"> Cào ẩn (không hiện cửa sổ)</label>
+        <button id="r-stop">Dừng</button>
         <span id="r-job" class="muted"></span>
       </div>
-      <p class="muted">Cào không ra bài: xem <code>data/debug/</code>.</p>
+      <div class="row">
+        <button id="r-login">Mở trình duyệt đăng nhập Facebook (lưu profile)</button>
+        <button class="danger" id="r-logout">Xoá dữ liệu đăng nhập chính</button>
+      </div>
+      <div class="grid" style="margin-top:8px">
+        <div><label>Proxy chung (trống = chạy thẳng)</label><input id="r-proxy" placeholder="host:port:user:pass hoặc socks5://user:pass@host:port"></div>
+        <div><label>Tự gia hạn phiên mỗi (giờ, 0 = tắt)</label><input id="r-keep" type="number" min="0" max="720" style="width:90px"></div>
+      </div>
+      <p class="muted" id="r-main-info"></p>
+      <details open style="margin-top:8px">
+        <summary><b>Kho via</b> — mỗi via chạy 1 luồng</summary>
+        <p class="muted">Mỗi via có profile riêng; via bị văng thì tạm ngưng, via khác chạy tiếp.</p>
+        <label class="inline"><input type="checkbox" id="r-usemain"> Dùng cả profile chính làm 1 luồng (bỏ tick nếu đó là nick quan trọng)</label>
+        <table><tbody id="rv-rows"></tbody></table>
+        <div class="grid" style="margin-top:8px">
+          <div><input id="rv-name" placeholder="Tên via (trống = tự đặt)"></div>
+          <div><input id="rv-proxy" placeholder="Proxy riêng (trống = proxy chung)"></div>
+        </div>
+        <textarea id="rv-cookie" rows="2" style="margin-top:8px" placeholder="Cookie của via (không bắt buộc; có thì nạp cookie, không thì đăng nhập tay)"></textarea>
+        <div class="row"><button class="primary" id="rv-addlogin">+ Thêm via và đăng nhập</button><button id="rv-add">Chỉ thêm via</button></div>
+      </details>
+      <details style="margin-top:8px">
+        <summary><b>Cookie cho profile chính</b> (không áp dụng cho kho via)</summary>
+        <textarea id="r-cookie" rows="3" placeholder="Dán nội dung www.facebook.com_cookies.json hoặc chuỗi c_user=...; xs=...;"></textarea>
+        <div class="row"><button id="r-cookie-save">Nạp cookie vào profile chính</button></div>
+      </details>
     </div>
     <div class="card">
       <h3>Bài đã cào</h3>
@@ -545,18 +571,79 @@ $("bt-rows").onclick = async e => {
 };
 
 // ---------- Cào bài Page ----------
-let _savingHidden = false;
-$("r-hidden").onchange = async () => {
-  const on = $("r-hidden").checked;
-  _savingHidden = true;
-  try { await api("PUT", "/settings", { scrape_headless: on ? "1" : "0" }); toast(on ? "Lần cào tới sẽ chạy ẩn." : "Lần cào tới sẽ hiện cửa sổ."); }
-  catch (e) { $("r-hidden").checked = !on; toast(e.message, true); }
-  _savingHidden = false;
+let _optsBusy = false;
+const OPT_BOXES = { "r-hidden": "scrape_headless", "r-block": "scrape_block_media", "r-trim": "scrape_trim_dom", "r-usemain": "scrape_use_main" };
+const OPT_NUMS = { "r-conc": "scrape_concurrent", "r-keep": "scrape_keepalive_hours" };
+async function saveOpts() {
+  const body = {};
+  for (const [id, key] of Object.entries(OPT_BOXES)) body[key] = $(id).checked ? "1" : "0";
+  for (const [id, key] of Object.entries(OPT_NUMS)) body[key] = String($(id).value || "").trim();
+  _optsBusy = true;
+  try { await api("PUT", "/settings", body); toast("Đã lưu, áp dụng từ lần cào kế tiếp."); }
+  catch (e) { toast(e.message, true); }
+  _optsBusy = false;
+  loadReels().catch(() => {});
+}
+for (const id of [...Object.keys(OPT_BOXES), ...Object.keys(OPT_NUMS)]) $(id).onchange = saveOpts;
+const keepText = k => !k ? "chưa gia hạn lần nào"
+  : `${fmtTs(k.last)} — ${k.result === "ok" ? "còn đăng nhập" : k.result === "dead" ? "đã văng, cần đăng nhập lại" : "chưa kết luận"}`;
+function renderVias(d) {
+  const proxyOf = v => v.proxy ? "Proxy riêng" : "Proxy chung";
+  const ready = d.vias.filter(v => v.enabled && v.status === "sẵn sàng").length;
+  $("rv-rows").innerHTML = d.vias.map(v => `<tr><td><b>${esc(v.name)}</b>
+      <span class="badge ${v.status === "sẵn sàng" ? "ok" : "err"}">${esc(v.enabled ? v.status : "đã tắt")}</span>
+      <div class="muted">${proxyOf(v)} · gia hạn: ${esc(keepText(v.keepalive))}</div></td>
+      <td style="white-space:nowrap"><button data-vlogin="${v.id}">Đăng nhập tay</button> <button data-vedit="${v.id}">Sửa</button>
+      <button data-vtoggle="${v.id}" data-on="${v.enabled ? 0 : 1}">${v.enabled ? "Tắt" : "Bật"}</button>
+      <button data-vdel="${v.id}" class="danger">Xoá</button></td></tr>`).join("")
+    || `<tr><td class="muted">Chưa có via nào.</td></tr>`;
+  const bad = d.vias.length - ready;
+  $("r-main-info").textContent = `Tự gia hạn phiên mỗi ${d.options.scrape_keepalive_hours} giờ khi tool đang mở. Profile chính: `
+    + (d.main.logged ? `đã có phiên · lần cuối ${keepText(d.main.keepalive)}` : "chưa đăng nhập")
+    + `. Via sẵn sàng: ${ready}${bad ? `, cần xử lý: ${bad}` : ""}.`;
+}
+$("rv-rows").onclick = async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  try {
+    const id = b.dataset.vlogin || b.dataset.vedit || b.dataset.vtoggle || b.dataset.vdel;
+    if (b.dataset.vlogin) { await api("POST", `/posts/vias/${id}/login`, { proxy: $("r-proxy").value }); toast("Đã mở cửa sổ đăng nhập, xong thì đóng cửa sổ."); }
+    else if (b.dataset.vedit) {
+      const via = _vias.find(v => v.id == id);
+      const name = prompt("Tên via:", via.name); if (name === null) return;
+      const proxy = prompt("Proxy riêng (trống = proxy chung):", via.proxy); if (proxy === null) return;
+      await api("PUT", `/posts/vias/${id}`, { name, proxy });
+    } else if (b.dataset.vtoggle) await api("PUT", `/posts/vias/${id}`, { enabled: b.dataset.on === "1" });
+    else if (b.dataset.vdel) { if (!confirm("Xoá via này (cả profile đăng nhập)?")) return; await api("DELETE", `/posts/vias/${id}`); }
+    loadReels();
+  } catch (err) { toast(err.message, true); }
 };
+async function addVia(login) {
+  const cookie = $("rv-cookie").value.trim();
+  const { id } = await api("POST", "/posts/vias", { name: $("rv-name").value, proxy: $("rv-proxy").value });
+  $("rv-name").value = $("rv-proxy").value = $("rv-cookie").value = "";
+  if (login && cookie) await api("POST", `/posts/vias/${id}/cookie`, { cookie, proxy: $("r-proxy").value });
+  else if (login) await api("POST", `/posts/vias/${id}/login`, { proxy: $("r-proxy").value });
+  toast(login ? (cookie ? "Đang nạp cookie…" : "Đã mở cửa sổ đăng nhập, xong thì đóng cửa sổ.") : "Đã thêm via.");
+  loadReels();
+}
+$("rv-addlogin").onclick = () => addVia(true).catch(e => toast(e.message, true));
+$("rv-add").onclick = () => addVia(false).catch(e => toast(e.message, true));
+$("r-cookie-save").onclick = () => api("POST", "/posts/cookie", { cookie: $("r-cookie").value, proxy: $("r-proxy").value })
+  .then(() => { $("r-cookie").value = ""; toast("Đang nạp cookie…"); setTimeout(loadReels, 6000); }).catch(e => toast(e.message, true));
+$("r-logout").onclick = () => { if (confirm("Xoá dữ liệu đăng nhập của profile chính?")) api("POST", "/posts/logout").then(() => { toast("Đã xoá."); loadReels(); }).catch(e => toast(e.message, true)); };
+let _vias = [];
 async function loadReels() {
   const d = await api("GET", "/posts");
+  _vias = d.vias;
   if (!$("r-proxy").value) $("r-proxy").value = d.proxy || "";
-  if (!_savingHidden) $("r-hidden").checked = d.hidden;
+  if (!_optsBusy) {
+    const o = d.options;
+    $("r-hidden").checked = d.hidden; $("r-block").checked = o.scrape_block_media === "1"; $("r-trim").checked = o.scrape_trim_dom === "1";
+    $("r-usemain").checked = o.scrape_use_main === "1";
+    if (document.activeElement !== $("r-conc")) $("r-conc").value = o.scrape_concurrent;
+    if (document.activeElement !== $("r-keep")) $("r-keep").value = o.scrape_keepalive_hours;
+  }
+  renderVias(d);
   $("r-job").textContent = d.job.running ? `Đang chạy: ${d.job.message}` : (d.job.error ? "Lỗi: " + d.job.error : "");
   const rows = $("r-rows"); rows.innerHTML = "";
   const sel = $("r-page"), cur = sel.value;           // danh sách Page nguồn đã cào, giữ lựa chọn hiện tại

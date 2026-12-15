@@ -213,12 +213,18 @@ def init():
         proxy TEXT NOT NULL DEFAULT '',
         status TEXT NOT NULL DEFAULT 'chưa đăng nhập',
         created_at INTEGER NOT NULL)""")
+    if "enabled" not in {r["name"] for r in db.run("PRAGMA table_info(scrape_vias)", fetch=True)}:
+        db.run("ALTER TABLE scrape_vias ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1")
+    db.run("CREATE TABLE IF NOT EXISTS scrape_keepalive ("
+           " key TEXT PRIMARY KEY, last INTEGER NOT NULL, result TEXT NOT NULL)")
 
 
 # ---------------- Kho via (nhiều nick, cào song song) ----------------
 
 def list_vias():
-    return db.run("SELECT * FROM scrape_vias ORDER BY id", fetch=True)
+    keep = keepalive_state()
+    return [{**v, "keepalive": keep.get(str(v["id"]))}
+            for v in db.run("SELECT * FROM scrape_vias ORDER BY id", fetch=True)]
 
 
 def get_via(via_id):
@@ -235,9 +241,11 @@ def add_via(name, proxy):
                   (name, proxy, int(time.time())))
 
 
-def update_via(via_id, name, proxy):
+def update_via(via_id, name, proxy, enabled=None):
     db.run("UPDATE scrape_vias SET name = ?, proxy = ? WHERE id = ?",
            (name, proxy, via_id))
+    if enabled is not None:
+        db.run("UPDATE scrape_vias SET enabled = ? WHERE id = ?", (int(bool(enabled)), via_id))
 
 
 def set_via_status(via_id, text):
@@ -246,6 +254,7 @@ def set_via_status(via_id, text):
 
 def delete_via(via_id):
     db.run("DELETE FROM scrape_vias WHERE id = ?", (via_id,))
+    db.run("DELETE FROM scrape_keepalive WHERE key = ?", (str(via_id),))
     shutil.rmtree(via_profile_dir(via_id), ignore_errors=True)
 
 
@@ -431,7 +440,7 @@ def _import_cookie(p, proxy, cookies, profile_dir):
                "hết hạn hoặc sai định dạng.")
 
 
-def _scrape_page(ctx, page, slug, max_posts, label=""):
+def _scrape_page(ctx, page, slug, max_posts, label="", trim=False):
     """Cuộn timeline, lưu bài có chữ. Trả về (số bài lấy được, số video bỏ qua)."""
     pending, seen, videos, raw = [], set(), set(), []
     has_next = None
@@ -485,6 +494,11 @@ def _scrape_page(ctx, page, slug, max_posts, label=""):
             if empty:       # kẹt: nhích lên rồi xuống lại để Facebook tải tiếp
                 page.evaluate("window.scrollBy(0, -900)")
                 page.wait_for_timeout(500)
+            if trim:        # bỏ bài cũ khỏi DOM cho trang nhẹ, dữ liệu đã bắt qua mạng
+                try:
+                    page.evaluate(_TRIM_JS)
+                except Exception:  # noqa: BLE001 - trang đang tải lại
+                    pass
             page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
             got = waited = 0
             while waited < FEED_WAIT_MS and not got and not _stop.is_set():
@@ -504,21 +518,30 @@ def _scrape_page(ctx, page, slug, max_posts, label=""):
         page.remove_listener("response", on_response)
 
 
+_TRIM_JS = """() => {
+  const posts = [...document.querySelectorAll('div[role="article"]')]
+    .filter(a => !a.parentElement.closest('div[role="article"]'));
+  posts.slice(0, Math.max(0, posts.length - 6)).forEach(a => a.remove());
+}"""
+
+
 def _scan(p, proxy, slugs, max_posts, profile_dir=PROFILE_DIR, worker_label=""):
-    ctx = _open(p, proxy, profile_dir,
-                hidden=db.get_all_settings()["scrape_headless"] == "1")
+    s = db.get_all_settings()
+    ctx = _open(p, proxy, profile_dir, hidden=s["scrape_headless"] == "1")
     results = []
     label = f"{worker_label} · " if worker_label else ""
     try:
-        ctx.route("**/*", lambda route: route.abort()
-                  if route.request.resource_type in ("image", "media", "font")
-                  else route.continue_())
+        if s["scrape_block_media"] == "1":
+            ctx.route("**/*", lambda route: route.abort()
+                      if route.request.resource_type in ("image", "media", "font")
+                      else route.continue_())
         page = ctx.pages[0] if ctx.pages else ctx.new_page()
         for slug in slugs:
             if _stop.is_set():
                 break
             try:
-                count, videos = _scrape_page(ctx, page, slug, max_posts, label)
+                count, videos = _scrape_page(ctx, page, slug, max_posts, label,
+                                             trim=s["scrape_trim_dom"] == "1")
                 results.append(f"{slug}: {count} bài"
                                + (f" (bỏ qua {videos} video)" if videos else ""))
             except SessionDead:
@@ -584,6 +607,7 @@ def start_login(proxy_text, via_id=None):
             ok, msg = _login(p, proxy, profile_dir)
         if via_id:
             set_via_status(via_id, "sẵn sàng" if ok else "cần đăng nhập lại")
+        _record(via_id or MAIN, OK if ok else DEAD)
         return msg
 
     return _start("login", "Đăng nhập trong cửa sổ vừa mở, xong thì đóng cửa sổ.", work)
@@ -600,16 +624,34 @@ def start_import_cookie(cookie_text, proxy_text, via_id=None):
             ok, msg = _import_cookie(p, proxy, cookies, profile_dir)
         if via_id:
             set_via_status(via_id, "sẵn sàng" if ok else "cần đăng nhập lại")
+        _record(via_id or MAIN, OK if ok else DEAD)
         return msg
 
     return _start("cookie", "Đang kiểm tra cookie…", work)
 
 
+def pick_workers(n_pages=None):
+    """Các luồng cào theo cài đặt: profile chính (nếu tick) + via sẵn sàng đang bật,
+    tối đa 'số Page chạy cùng lúc'. Báo lỗi nếu không có luồng nào."""
+    s = db.get_all_settings()
+    try:
+        limit = max(1, min(MAX_CONCURRENCY, int(s["scrape_concurrent"])))
+    except ValueError:
+        limit = 3
+    ids = [0] if s["scrape_use_main"] == "1" else []
+    ids += [v["id"] for v in list_vias() if v["enabled"] and v["status"] == "sẵn sàng"]
+    if n_pages:
+        limit = min(limit, n_pages)
+    if not ids:
+        raise ValueError("chưa có luồng nào: tick 'dùng profile chính' hoặc thêm/đăng nhập via")
+    return ids[:limit]
+
+
 def start_scan(slugs, max_posts, proxy_text, via_ids=None):
-    """via_ids: id các luồng cùng cào (0 = profile chính); rỗng/None = chỉ
-    dùng profile chính. Mỗi via thiếu proxy riêng thì dùng chung proxy_text."""
+    """via_ids: id các luồng cùng cào (0 = profile chính); None = chọn theo cài đặt.
+    Mỗi via thiếu proxy riêng thì dùng chung proxy_text."""
     default_proxy = playwright_proxy(proxy_text)
-    via_ids = list(dict.fromkeys(via_ids)) if via_ids else [0]
+    via_ids = list(dict.fromkeys(via_ids)) if via_ids else pick_workers(len(slugs))
     if len(via_ids) > MAX_CONCURRENCY:
         raise ValueError(f"tối đa {MAX_CONCURRENCY} luồng cào cùng lúc")
     workers = []        # (tên, profile_dir, proxy)
@@ -656,3 +698,117 @@ def start_scan(slugs, max_posts, proxy_text, via_ids=None):
         return msg
 
     return _start("scan", "Đang mở trình duyệt…", work)
+
+
+def logout_main():
+    """Xoá dữ liệu đăng nhập của profile chính (phiên, cookie đã nạp)."""
+    if status()["running"]:
+        raise ValueError("đang cào — bấm Dừng trước")
+    shutil.rmtree(PROFILE_DIR, ignore_errors=True)
+    db.run("DELETE FROM scrape_keepalive WHERE key = ?", (MAIN,))
+
+
+# ---------------- Tự gia hạn phiên ----------------
+# Định kỳ mở profile đã đăng nhập, vào Facebook 1 lần để Facebook làm mới phiên
+# (cookie dán tay cũng được gia hạn) và phát hiện sớm phiên đã văng.
+
+MAIN = "main"
+OK, DEAD, ERROR = "ok", "dead", "error"
+RETRY_SECONDS = 3600          # lỗi mạng/profile bận: thử lại sau 1 giờ
+CHECK_SECONDS = 600
+FIRST_CHECK_SECONDS = 60
+SETTLE_MS = 8000
+
+
+def keepalive_state():
+    return {r["key"]: {"last": r["last"], "result": r["result"]}
+            for r in db.run("SELECT * FROM scrape_keepalive", fetch=True)}
+
+
+def _record(key, result, now=None):
+    db.run("INSERT OR REPLACE INTO scrape_keepalive (key, last, result) VALUES (?,?,?)",
+           (str(key), int(time.time() if now is None else now), result))
+
+
+def _overdue(entry, hours, now):
+    """Số giây đã quá hạn (>= 0 là tới lượt), None nếu chưa tới hạn."""
+    if not entry:
+        return float(now)
+    wait = RETRY_SECONDS if entry["result"] == ERROR else hours * 3600
+    late = now - entry["last"] - wait
+    return late if late >= 0 else None
+
+
+def renew_session(profile_dir, proxy):
+    """Mở profile (cửa sổ nằm ngoài màn hình), vào Facebook rồi đóng. OK/DEAD/ERROR.
+    Không bấm gì, không đăng nhập hộ."""
+    from playwright.sync_api import sync_playwright
+    try:
+        with sync_playwright() as p:
+            ctx = _open(p, proxy, profile_dir, hidden=True)
+            try:
+                page = ctx.pages[0] if ctx.pages else ctx.new_page()
+                page.goto("https://www.facebook.com/", timeout=60000, wait_until="domcontentloaded")
+                page.wait_for_timeout(SETTLE_MS)
+                logged = _logged_in(ctx, page)
+            finally:
+                ctx.close()
+    except Exception as e:  # noqa: BLE001 - mất mạng, proxy hỏng, profile đang bận
+        db.add_log("warn", f"Gia hạn phiên Facebook chưa được: {str(e).splitlines()[0][:200]}")
+        return ERROR
+    return OK if logged else DEAD
+
+
+def keepalive_tick(now=None):
+    """Gia hạn tối đa 1 tài khoản tới hạn (lâu nhất trước). Không chạy khi đang cào.
+    Trả về (khoá, kết quả) hoặc None."""
+    try:
+        hours = float(db.get_all_settings()["scrape_keepalive_hours"])
+    except ValueError:
+        hours = 24.0
+    if hours <= 0 or status()["running"]:
+        return None
+    now = time.time() if now is None else now
+    state = keepalive_state()
+    default_proxy = db.get_all_settings()["scrape_proxy"]
+    found = []          # (quá hạn, khoá, thư mục profile, proxy, via)
+    if os.path.isdir(os.path.join(PROFILE_DIR, "Default")) and (state.get(MAIN) or {}).get("result") != DEAD:
+        found.append((_overdue(state.get(MAIN), hours, now), MAIN, PROFILE_DIR, default_proxy, None))
+    for via in list_vias():
+        key = str(via["id"])
+        if via["status"] == "sẵn sàng" and os.path.isdir(via_profile_dir(via["id"])):
+            found.append((_overdue(state.get(key), hours, now), key, via_profile_dir(via["id"]),
+                          via["proxy"] or default_proxy, via))
+    due = [f for f in found if f[0] is not None]
+    if not due:
+        return None
+    _late, key, profile_dir, proxy, via = max(due, key=lambda f: f[0])
+    try:
+        proxy = playwright_proxy(proxy)
+    except ValueError:
+        proxy = None
+    box = {}
+
+    def work():
+        box["r"] = renew_session(profile_dir, proxy)
+        if via and box["r"] == DEAD:
+            set_via_status(via["id"], "cần đăng nhập lại")
+        _record(key, box["r"])
+        name = via["name"] if via else "profile chính"
+        db.add_log("info" if box["r"] != DEAD else "warn", f"Gia hạn phiên Facebook {name}: " + {
+            OK: "còn đăng nhập.", DEAD: "ĐÃ VĂNG, cần đăng nhập lại."}.get(box["r"], "chưa kết luận, sẽ thử lại sau."))
+        return "Đã gia hạn phiên."
+
+    if _start("keepalive", "Đang gia hạn phiên ngầm…", work):
+        return None
+    return key, "started"
+
+
+def keepalive_loop(stop):
+    wait = FIRST_CHECK_SECONDS
+    while not stop.wait(wait):
+        try:
+            keepalive_tick()
+        except Exception as e:  # noqa: BLE001 - vòng nền không được chết
+            db.add_log("warn", f"Gia hạn phiên lỗi: {str(e)[:200]}")
+        wait = CHECK_SECONDS

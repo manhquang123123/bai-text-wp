@@ -48,6 +48,11 @@ DEFAULTS = {
     "slot_jitter_minutes": "30",
     "worker_autostart": "1",
     "scrape_headless": "0",
+    "scrape_block_media": "1",        # tắt tải ảnh/video/font khi cào
+    "scrape_trim_dom": "1",           # dọn bài cũ khỏi trang khi cuộn
+    "scrape_concurrent": "3",         # số Page cào cùng lúc (số luồng)
+    "scrape_use_main": "1",           # dùng cả profile chính làm 1 luồng
+    "scrape_keepalive_hours": "24",   # tự gia hạn phiên, 0 = tắt
     "scrape_proxy": "",
     "bai_text_auto_approve": "0",
     "bai_text_batch_size": "5",
