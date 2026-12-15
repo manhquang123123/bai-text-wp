@@ -2,6 +2,6 @@
   "version": "1.4.0",
   "repo": "manhquang123123/bai-text-wp",
   "highlights": [
-    "Mỗi site WordPress đặt được ngôn ngữ bài: Muse dịch và viết lại cả caption Facebook lẫn bài WordPress theo thị trường."
+    "Mỗi site WordPress có 'Thị trường' (mặc định English US): Muse dịch và viết lại caption Facebook lẫn bài WordPress theo thị trường; caption đã đúng ngôn ngữ thì giữ nguyên văn."
   ]
 }

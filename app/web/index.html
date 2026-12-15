@@ -312,11 +312,12 @@
         <div><label>Proxy cho WordPress (tuỳ chọn)</label><input id="s-wp-proxy" placeholder="host:port:user:pass"></div>
         <div><label>Giao thức proxy</label><select id="s-wp-protocol"><option>http</option><option>https</option><option>socks5</option></select></div>
         <div><label>Slug chuyên mục (tuỳ chọn)</label><input id="s-wp-category" placeholder="news"></div>
-        <div><label>Ngôn ngữ bài (Muse dịch + viết lại)</label><input id="s-wp-language" placeholder="trống = giữ ngôn ngữ caption"></div>
+        <div><label>Thị trường (ngôn ngữ bài)</label><input id="s-wp-language" list="market-list" placeholder="English (US)"></div>
       </div>
       <div class="row"><button id="s-wp-test">Kiểm tra kết nối</button><span id="s-wp-result" class="muted"></span></div>
       <label style="margin-top:10px">Ảnh đại diện bài WordPress (mỗi site một ảnh, chỉ cho WordPress, không đăng lên Facebook)</label>
       <div id="wi-list"></div>
+      <datalist id="market-list"><option value="English (US)"><option value="English (UK)"><option value="English (Canada)"><option value="English (Australia)"><option value="Español (México)"><option value="Español (España)"><option value="Español (Latinoamérica)"><option value="Português (Brasil)"><option value="Français (France)"><option value="Deutsch"><option value="Italiano"><option value="Bahasa Indonesia"><option value="Tiếng Việt"><option value="Polski"><option value="Türkçe"><option value="العربية"><option value="ภาษาไทย"></datalist>
       <input type="file" id="wi-file" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
       <label style="margin-top:10px">Hướng dẫn Muse viết bài WordPress từ caption</label>
       <textarea id="s-wp-prompt" rows="4"></textarea>
@@ -339,7 +340,7 @@
         <div><label>Proxy (tuỳ chọn)</label><input id="ws-proxy"></div>
         <div><label>Giao thức proxy</label><select id="ws-protocol"><option>http</option><option>https</option><option>socks5</option></select></div>
         <div><label>Slug chuyên mục (tuỳ chọn)</label><input id="ws-category"></div>
-        <div><label>Ngôn ngữ bài (Muse dịch + viết lại)</label><input id="ws-language" placeholder="vd: Tiếng Tây Ban Nha (Mexico); để trống = giữ ngôn ngữ caption"></div>
+        <div><label>Thị trường (ngôn ngữ bài)</label><input id="ws-language" list="market-list" placeholder="English (US)"></div>
       </div>
       <div class="row"><button id="ws-save">+ Thêm site</button><button id="ws-test">Kiểm tra</button><button id="ws-new" hidden>Huỷ sửa</button></div>
     </div>
@@ -932,7 +933,7 @@ async function loadSettings() {
   $("s-wp-proxy").value = s.wp_proxy || "";
   $("s-wp-protocol").value = s.wp_proxy_protocol || "http";
   $("s-wp-category").value = s.wp_category || "";
-  $("s-wp-language").value = s.wp_language || "";
+  $("s-wp-language").value = s.wp_language || "English (US)";
   $("s-lc-on").checked = s.wp_link_comment_enabled === "1";
   $("s-lc-text").value = s.wp_link_comment_text || "";
   await loadSites();
@@ -966,7 +967,7 @@ let _wsId = 0;
 const wsForm = () => Object.fromEntries(WS_FIELDS.map(k => [k, $("ws-" + k).value]));
 function wsEdit(site) {
   _wsId = site ? site.id : 0;
-  WS_FIELDS.forEach(k => $("ws-" + k).value = site ? site[k] : (k === "status" ? "publish" : k === "protocol" ? "http" : ""));
+  WS_FIELDS.forEach(k => $("ws-" + k).value = site ? site[k] : (k === "status" ? "publish" : k === "protocol" ? "http" : k === "language" ? "English (US)" : ""));
   $("ws-save").textContent = site ? "Lưu thay đổi" : "+ Thêm site";
   $("ws-new").hidden = !site;
 }

@@ -27,6 +27,7 @@ STATUS_POSTED = "posted"        # đã đăng cả WordPress lẫn Facebook
 STATUS_ERROR = "error"
 
 DEFAULT_PRESET = "03:00,09:00,15:00,21:00"
+DEFAULT_LANGUAGE = "English (US)"       # thị trường mặc định: US
 DEFAULT_WP_PROMPT = (
     "Below is the original caption from a Facebook post. Please expand it into a "
     "full-length blog post, maintaining the same tone and style. Elaborate on the "
@@ -58,7 +59,7 @@ DEFAULTS = {
     "wp_proxy": "",
     "wp_proxy_protocol": "http",
     "wp_category": "",
-    "wp_language": "",
+    "wp_language": DEFAULT_LANGUAGE,
     "wp_link_comment_enabled": "0",
     "wp_link_comment_text": "Full story: {link}",
     "wp_write_prompt": DEFAULT_WP_PROMPT,
@@ -184,9 +185,9 @@ def init_db():
         protocol TEXT NOT NULL DEFAULT 'http',
         status TEXT NOT NULL DEFAULT 'publish',
         category TEXT NOT NULL DEFAULT '',
-        language TEXT NOT NULL DEFAULT '')""")
+        language TEXT NOT NULL DEFAULT 'English (US)')""")
     if "language" not in {r["name"] for r in run("PRAGMA table_info(wp_sites)", fetch=True)}:
-        run("ALTER TABLE wp_sites ADD COLUMN language TEXT NOT NULL DEFAULT ''")
+        run("ALTER TABLE wp_sites ADD COLUMN language TEXT NOT NULL DEFAULT 'English (US)'")
     # co_post = 1: duyệt bài ở 1 Page thì các Page cùng nhóm đăng theo.
     run("""CREATE TABLE IF NOT EXISTS page_groups (
         id INTEGER PRIMARY KEY,
