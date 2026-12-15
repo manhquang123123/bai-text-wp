@@ -312,7 +312,7 @@
         <div><label>Proxy cho WordPress (tuỳ chọn)</label><input id="s-wp-proxy" placeholder="host:port:user:pass"></div>
         <div><label>Giao thức proxy</label><select id="s-wp-protocol"><option>http</option><option>https</option><option>socks5</option></select></div>
         <div><label>Slug chuyên mục (tuỳ chọn)</label><input id="s-wp-category" placeholder="news"></div>
-        <div><label>Ngôn ngữ bài (chọn gợi ý hoặc tự gõ)</label><input id="s-wp-language" list="market-list" placeholder="English (US)"></div>
+        <div><label>Ngôn ngữ bài (chọn gợi ý hoặc tự gõ)</label><input id="s-wp-language" list="market-list" placeholder="English"></div>
       </div>
       <div class="row"><button id="s-wp-test">Kiểm tra kết nối</button><span id="s-wp-result" class="muted"></span></div>
       <label style="margin-top:10px">Ảnh đại diện bài WordPress (mỗi site một ảnh, chỉ cho WordPress, không đăng lên Facebook)</label>
@@ -340,7 +340,7 @@
         <div><label>Proxy (tuỳ chọn)</label><input id="ws-proxy"></div>
         <div><label>Giao thức proxy</label><select id="ws-protocol"><option>http</option><option>https</option><option>socks5</option></select></div>
         <div><label>Slug chuyên mục (tuỳ chọn)</label><input id="ws-category"></div>
-        <div><label>Ngôn ngữ bài (chọn gợi ý hoặc tự gõ)</label><input id="ws-language" list="market-list" placeholder="English (US)"></div>
+        <div><label>Ngôn ngữ bài (chọn gợi ý hoặc tự gõ)</label><input id="ws-language" list="market-list" placeholder="English"></div>
       </div>
       <div class="row"><button id="ws-save">+ Thêm site</button><button id="ws-test">Kiểm tra</button><button id="ws-new" hidden>Huỷ sửa</button></div>
     </div>
@@ -933,7 +933,7 @@ async function loadSettings() {
   $("s-wp-proxy").value = s.wp_proxy || "";
   $("s-wp-protocol").value = s.wp_proxy_protocol || "http";
   $("s-wp-category").value = s.wp_category || "";
-  $("s-wp-language").value = s.wp_language || "English (US)";
+  $("s-wp-language").value = s.wp_language || "English";
   $("s-lc-on").checked = s.wp_link_comment_enabled === "1";
   $("s-lc-text").value = s.wp_link_comment_text || "";
   await loadSites();
@@ -967,13 +967,13 @@ let _wsId = 0;
 const wsForm = () => Object.fromEntries(WS_FIELDS.map(k => [k, $("ws-" + k).value]));
 function wsEdit(site) {
   _wsId = site ? site.id : 0;
-  WS_FIELDS.forEach(k => $("ws-" + k).value = site ? site[k] : (k === "status" ? "publish" : k === "protocol" ? "http" : k === "language" ? "English (US)" : ""));
+  WS_FIELDS.forEach(k => $("ws-" + k).value = site ? site[k] : (k === "status" ? "publish" : k === "protocol" ? "http" : k === "language" ? "English" : ""));
   $("ws-save").textContent = site ? "Lưu thay đổi" : "+ Thêm site";
   $("ws-new").hidden = !site;
 }
 const LANGS = [   // [tên tiếng Việt, ngôn ngữ gửi cho Muse]
-  ["Tiếng Anh (Mỹ)", "English (US)"], ["Tiếng Anh (Anh)", "English (UK)"], ["Tiếng Tây Ban Nha", "Spanish"],
-  ["Tiếng Bồ Đào Nha (Brazil)", "Portuguese (Brazil)"], ["Tiếng Bồ Đào Nha (Bồ Đào Nha)", "Portuguese (Portugal)"],
+  ["Tiếng Anh (Mỹ, Anh, Úc, Canada, Nam Phi…)", "English"], ["Tiếng Tây Ban Nha", "Spanish"],
+  ["Tiếng Bồ Đào Nha", "Portuguese"],
   ["Tiếng Pháp", "French"], ["Tiếng Đức", "German"], ["Tiếng Ý", "Italian"], ["Tiếng Hà Lan", "Dutch"],
   ["Tiếng Afrikaans (Nam Phi)", "Afrikaans"], ["Tiếng Zulu", "Zulu"], ["Tiếng Swahili", "Swahili"],
   ["Tiếng Ba Lan", "Polish"], ["Tiếng Séc", "Czech"], ["Tiếng Slovak", "Slovak"], ["Tiếng Hungary", "Hungarian"],
