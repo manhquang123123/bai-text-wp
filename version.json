@@ -1,7 +1,8 @@
 {
-  "version": "1.8.1",
+  "version": "1.8.2",
   "repo": "manhquang123123/bai-text-wp",
   "highlights": [
+    "Cài đặt: dòng thông tin cập nhật không còn hiện tên repo GitHub.",
     "AI Agent: chặn cứng token/cookie/mật khẩu trong chat (không gửi tới Google, không lưu lịch sử) và nhắc đổi nếu lỡ gửi.",
     "Tab Page: công cụ lấy token Page (kiểm tra token, đổi dài hạn 60 ngày, đổi token Page vĩnh viễn rồi thêm Page), nút Sửa Page (khung giờ, định hướng, token...), ô tìm kiếm theo #/ID/tên, cột # mã nội bộ.",
     "Bảng Page: thêm cột # hiện mã nội bộ của Page (ID mà trợ lý Gemini nhắc tới).",
