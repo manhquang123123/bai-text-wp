@@ -96,7 +96,8 @@ WP_SITE_FIELDS = ("url", "user", "app_password", "proxy", "protocol", "status", 
 _BAI_TEXT_FIELDS = ("caption", "status", "wp_title", "wp_content",
                     "wp_post_id", "wp_post_url", "wp_error", "fb_post_id",
                     "fb_link", "slot_date", "slot_time", "slot_ts", "error",
-                    "link_done", "link_tries", "auto_ok", "dest_page_id")
+                    "link_done", "link_tries", "auto_ok", "dest_page_id", "group_child",
+                    "orig_caption")
 MAX_LOGS = 2000
 
 
@@ -223,9 +224,11 @@ def _migrate_bai_text_columns():
         run("ALTER TABLE bai_text ADD COLUMN source TEXT NOT NULL DEFAULT 'scraped'")
     if "topic" not in cols:
         run("ALTER TABLE bai_text ADD COLUMN topic TEXT NOT NULL DEFAULT ''")
-    for name in ("link_done", "link_tries", "auto_ok"):
+    for name in ("link_done", "link_tries", "auto_ok", "group_child"):
         if name not in cols:
             run(f"ALTER TABLE bai_text ADD COLUMN {name} INTEGER NOT NULL DEFAULT 0")
+    if "orig_caption" not in cols:      # caption gốc trước khi Muse dịch/xào lại
+        run("ALTER TABLE bai_text ADD COLUMN orig_caption TEXT NOT NULL DEFAULT ''")
 
 
 def _migrate_pages_columns():

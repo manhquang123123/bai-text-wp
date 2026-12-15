@@ -221,6 +221,8 @@ def _write_one(item):
     caption, title, content = _parse_topic(text or "", require_caption=is_topic)
     if title is not None and caption:      # bài cào: Muse không trả caption thì giữ caption gốc
         extra["caption"] = caption
+        if not is_topic and not item["orig_caption"]:
+            extra["orig_caption"] = item["caption"]
     if title is None:
         db.update_item(item["id"], status=db.STATUS_ERROR,
                        wp_error="Muse trả lời sai định dạng, không tách được "
@@ -260,11 +262,44 @@ def _queue_for_facebook(item):
         db.update_item(item["id"], wp_post_id=str(post_id), wp_post_url=post_url or "",
                        wp_error="")
         item = db.get_item(item["id"])
-        copies = [(db.copy_item(item, other["id"]), other)
-                  for other in db.co_post_pages(page)]
+        same, rewrite = _split_group(item, page)
+        copies = [(db.copy_item(item, other["id"]), other) for other in same]
         _schedule(item, page)
         for copy_id, other in copies:
             _schedule(db.get_item(copy_id), other)
+        for other in rewrite:
+            _rewrite_for(item, other)
+
+
+def _market(page):
+    cfg = db.wp_config(page)
+    return str(cfg["url"]).rstrip("/").lower(), (cfg.get("language") or db.DEFAULT_LANGUAGE).strip().lower()
+
+
+def _split_group(item, page):
+    """Các Page cùng nhóm "đăng chung": (dùng chung bài WP được, phải viết lại).
+    Page khác site hoặc khác ngôn ngữ thì Muse viết lại caption + bài WP riêng cho nó.
+    Bài sinh ra từ nhóm thì không lan tiếp, tránh đăng vòng."""
+    if item["group_child"]:
+        return [], []
+    mine = _market(page)
+    same, rewrite = [], []
+    for other in db.co_post_pages(page):
+        (same if _market(other) == mine else rewrite).append(other)
+    return same, rewrite
+
+
+def _rewrite_for(item, other):
+    """Thêm bài mới cho Page thị trường khác: Muse viết lại bằng ngôn ngữ site của Page đó,
+    tự đăng WordPress + xếp giờ khi viết xong (vì bài gốc đã được duyệt)."""
+    if item["source"] == "ai_topic":
+        new_id = db.add_topic_item(other["id"], item["topic"])
+    else:
+        new_id = db.add_item(other["id"], item["post_id"], item["page_slug"],
+                             item["orig_caption"] or item["caption"])
+    db.update_item(new_id, auto_ok=1, group_child=1)
+    db.add_log("info", f"#{item['id']} Page {other['name']} cùng nhóm nhưng khác site/ngôn ngữ"
+                       f" — Muse viết lại riêng (#{new_id}).")
 
 
 def _schedule(item, page, now=False):
