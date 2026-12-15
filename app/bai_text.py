@@ -151,6 +151,7 @@ def _build_prompt(caption, language=""):
     base = (db.get_all_settings().get("wp_write_prompt")
            or db.DEFAULT_WP_PROMPT)
     language = language or db.DEFAULT_LANGUAGE
+    base = base.replace("{language}", language)
     cap_rule = (db.get_all_settings().get("wp_caption_prompt") or db.DEFAULT_CAPTION_PROMPT
                 ).replace("{language}", language).strip()
     return (f"{base}{_lang_rule(language)}\n\nCaption gốc:\n\"\"\"\n{caption}\n\"\"\"\n\n"
@@ -165,7 +166,8 @@ def _build_prompt_topic(topic, language=""):
     if base == db.DEFAULT_WP_PROMPT:    # prompt mặc định nói về caption gốc
         base = ("Hãy viết 1 bài blog hoàn chỉnh, tự nhiên, có chi tiết cụ thể. Không bịa"
                 " số liệu thống kê, trích dẫn nguồn hay tên người thật.")
-    base += _lang_rule(language or db.DEFAULT_LANGUAGE)
+    language = language or db.DEFAULT_LANGUAGE
+    base = base.replace("{language}", language) + _lang_rule(language)
     return (f"{base}\n\nChủ đề cần viết:\n\"\"\"\n{topic}\n\"\"\"\n\n"
            "Đây là bài viết MỚI hoàn toàn (không có caption gốc nào) — tự"
            " viết cả caption Facebook lẫn bài WordPress từ chủ đề trên."
