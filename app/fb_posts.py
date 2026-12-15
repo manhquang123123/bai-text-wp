@@ -649,7 +649,7 @@ def pick_workers(n_pages=None):
 
 def start_scan(slugs, max_posts, proxy_text, via_ids=None):
     """via_ids: id các luồng cùng cào (0 = profile chính); None = chọn theo cài đặt.
-    Mỗi via thiếu proxy riêng thì dùng chung proxy_text."""
+    Via có proxy riêng thì dùng, để trống = chạy thẳng; proxy_text chỉ cho profile chính."""
     default_proxy = playwright_proxy(proxy_text)
     via_ids = list(dict.fromkeys(via_ids)) if via_ids else pick_workers(len(slugs))
     if len(via_ids) > MAX_CONCURRENCY:
@@ -663,7 +663,7 @@ def start_scan(slugs, max_posts, proxy_text, via_ids=None):
         if via is None:
             raise ValueError(f"không thấy via #{vid}")
         workers.append((via["name"], via_profile_dir(vid),
-                        playwright_proxy(via["proxy"]) or default_proxy))
+                        playwright_proxy(via["proxy"])))      # via trống proxy = chạy thẳng
     if not workers:
         raise ValueError("chưa chọn luồng nào để cào")
 
@@ -778,7 +778,7 @@ def keepalive_tick(now=None):
         key = str(via["id"])
         if via["status"] == "sẵn sàng" and os.path.isdir(via_profile_dir(via["id"])):
             found.append((_overdue(state.get(key), hours, now), key, via_profile_dir(via["id"]),
-                          via["proxy"] or default_proxy, via))
+                          via["proxy"], via))
     due = [f for f in found if f[0] is not None]
     if not due:
         return None

@@ -475,7 +475,7 @@ class Handler(BaseHTTPRequestHandler):
             fb_posts.delete_via(via["id"])
             return self._ok()
         if action in ("login", "cookie") and method == "POST":
-            proxy = str(data.get("proxy") or via["proxy"] or "").strip()[:300]
+            proxy = str(via["proxy"] or "").strip()[:300]      # via: trống = chạy thẳng
             try:
                 fb_posts.playwright_proxy(proxy)
             except ValueError as e:

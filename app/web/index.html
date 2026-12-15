@@ -203,7 +203,7 @@
       <div class="sub">
         <h4>Tài khoản Facebook dùng để cào</h4>
         <div style="display:inline-block;max-width:100%">      <!-- ô proxy rộng đúng bằng hàng 2 nút -->
-          <label>Proxy chung (trống = chạy thẳng)</label>
+          <label>Proxy cho profile chính (trống = chạy thẳng)</label>
           <input id="r-proxy" placeholder="host:port:user:pass hoặc socks5://user:pass@host:port" style="width:0;min-width:100%;box-sizing:border-box;margin-bottom:14px">
           <div class="row" style="gap:12px;flex-wrap:nowrap">
             <button id="r-login">Mở trình duyệt đăng nhập Facebook (lưu profile)</button>
@@ -221,7 +221,7 @@
         <h4 style="margin-top:16px">Thêm via mới</h4>
         <div class="grid">
           <div><input id="rv-name" placeholder="Tên via (trống = tự đặt)"></div>
-          <div><input id="rv-proxy" placeholder="Proxy riêng (trống = proxy chung)"></div>
+          <div><input id="rv-proxy" placeholder="Proxy của via (trống = chạy thẳng)"></div>
         </div>
         <textarea id="rv-cookie" rows="2" placeholder="Cookie của via (không bắt buộc; có thì nạp cookie, không thì đăng nhập tay)"></textarea>
         <div class="row" style="margin-top:10px;gap:12px"><button class="primary" id="rv-addlogin">+ Thêm via và đăng nhập</button><button id="rv-add">Chỉ thêm via</button></div>
@@ -605,7 +605,7 @@ for (const id of [...Object.keys(OPT_BOXES), ...Object.keys(OPT_NUMS)]) $(id).on
 const keepText = k => !k ? "chưa gia hạn lần nào"
   : `${fmtTs(k.last)} — ${k.result === "ok" ? "còn đăng nhập" : k.result === "dead" ? "đã văng, cần đăng nhập lại" : "chưa kết luận"}`;
 function renderVias(d) {
-  const proxyOf = v => v.proxy ? "Proxy riêng" : "Proxy chung";
+  const proxyOf = v => v.proxy ? "Có proxy riêng" : "Chạy thẳng";
   const ready = d.vias.filter(v => v.enabled && v.status === "sẵn sàng").length;
   $("rv-rows").innerHTML = d.vias.map(v => `<tr><td><b>${esc(v.name)}</b>
       <span class="badge ${v.status === "sẵn sàng" ? "ok" : "err"}">${esc(v.enabled ? v.status : "đã tắt")}</span>
@@ -623,11 +623,11 @@ $("rv-rows").onclick = async e => {
   const b = e.target.closest("button"); if (!b) return;
   try {
     const id = b.dataset.vlogin || b.dataset.vedit || b.dataset.vtoggle || b.dataset.vdel;
-    if (b.dataset.vlogin) { await api("POST", `/posts/vias/${id}/login`, { proxy: $("r-proxy").value }); toast("Đã mở cửa sổ đăng nhập, xong thì đóng cửa sổ."); }
+    if (b.dataset.vlogin) { await api("POST", `/posts/vias/${id}/login`); toast("Đã mở cửa sổ đăng nhập, xong thì đóng cửa sổ."); }
     else if (b.dataset.vedit) {
       const via = _vias.find(v => v.id == id);
       const name = prompt("Tên via:", via.name); if (name === null) return;
-      const proxy = prompt("Proxy riêng (trống = proxy chung):", via.proxy); if (proxy === null) return;
+      const proxy = prompt("Proxy của via (trống = chạy thẳng):", via.proxy); if (proxy === null) return;
       await api("PUT", `/posts/vias/${id}`, { name, proxy });
     } else if (b.dataset.vtoggle) await api("PUT", `/posts/vias/${id}`, { enabled: b.dataset.on === "1" });
     else if (b.dataset.vdel) { if (!confirm("Xoá via này (cả profile đăng nhập)?")) return; await api("DELETE", `/posts/vias/${id}`); }
@@ -638,8 +638,8 @@ async function addVia(login) {
   const cookie = $("rv-cookie").value.trim();
   const { id } = await api("POST", "/posts/vias", { name: $("rv-name").value, proxy: $("rv-proxy").value });
   $("rv-name").value = $("rv-proxy").value = $("rv-cookie").value = "";
-  if (login && cookie) await api("POST", `/posts/vias/${id}/cookie`, { cookie, proxy: $("r-proxy").value });
-  else if (login) await api("POST", `/posts/vias/${id}/login`, { proxy: $("r-proxy").value });
+  if (login && cookie) await api("POST", `/posts/vias/${id}/cookie`, { cookie });
+  else if (login) await api("POST", `/posts/vias/${id}/login`);
   toast(login ? (cookie ? "Đang nạp cookie…" : "Đã mở cửa sổ đăng nhập, xong thì đóng cửa sổ.") : "Đã thêm via.");
   loadReels();
 }
