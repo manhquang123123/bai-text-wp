@@ -202,10 +202,8 @@
 
       <div class="sub">
         <h4>Tài khoản Facebook dùng để cào</h4>
-        <div class="grid">
-          <div><label>Proxy chung (trống = chạy thẳng)</label><input id="r-proxy" placeholder="host:port:user:pass hoặc socks5://user:pass@host:port"></div>
-          <div><label>Tự gia hạn phiên mỗi (giờ, 0 = tắt)</label><input id="r-keep" type="number" min="0" max="720" style="width:120px"></div>
-        </div>
+        <label>Proxy chung (trống = chạy thẳng)</label>
+        <input id="r-proxy" placeholder="host:port:user:pass hoặc socks5://user:pass@host:port" style="margin-bottom:14px">
         <div class="row" style="gap:12px">
           <button id="r-login">Mở trình duyệt đăng nhập Facebook (lưu profile)</button>
           <button class="danger" id="r-logout">Xoá dữ liệu đăng nhập chính</button>
@@ -590,7 +588,7 @@ $("bt-rows").onclick = async e => {
 // ---------- Cào bài Page ----------
 let _optsBusy = false;
 const OPT_BOXES = { "r-hidden": "scrape_headless", "r-block": "scrape_block_media", "r-trim": "scrape_trim_dom", "r-usemain": "scrape_use_main" };
-const OPT_NUMS = { "r-conc": "scrape_concurrent", "r-keep": "scrape_keepalive_hours" };
+const OPT_NUMS = { "r-conc": "scrape_concurrent" };
 async function saveOpts() {
   const body = {};
   for (const [id, key] of Object.entries(OPT_BOXES)) body[key] = $(id).checked ? "1" : "0";
@@ -658,7 +656,6 @@ async function loadReels() {
     $("r-hidden").checked = d.hidden; $("r-block").checked = o.scrape_block_media === "1"; $("r-trim").checked = o.scrape_trim_dom === "1";
     $("r-usemain").checked = o.scrape_use_main === "1";
     if (document.activeElement !== $("r-conc")) $("r-conc").value = o.scrape_concurrent;
-    if (document.activeElement !== $("r-keep")) $("r-keep").value = o.scrape_keepalive_hours;
   }
   renderVias(d);
   $("r-job").textContent = d.job.running ? `Đang chạy: ${d.job.message}` : (d.job.error ? "Lỗi: " + d.job.error : "");
