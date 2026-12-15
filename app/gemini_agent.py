@@ -1156,9 +1156,35 @@ def _system_prompt():
             f"\n\nGhi chú dài hạn (agent_memory.md):\n{read_memory().strip() or '(trống)'}")
 
 
+_SECRET_PATTERNS = (
+    ("token Facebook", re.compile(r"\bEAA[A-Za-z0-9]{20,}")),
+    ("access_token", re.compile(r"access_token\s*=", re.I)),
+    ("API key Google/Gemini", re.compile(r"\bAIza[0-9A-Za-z_\-]{30,}")),
+    ("cookie Facebook", re.compile(r"\b(?:c_user|xs|datr)=[^\s;]{6,}")),
+    ("Application Password WordPress", re.compile(r"\b(?:[A-Za-z0-9]{4} ){5}[A-Za-z0-9]{4}\b")),
+    ("App Secret/khoá 32 ký tự", re.compile(r"\b[0-9a-f]{32}\b")),
+    ("mật khẩu", re.compile(r"(?:mật\s*khẩu|mat\s*khau|password|passwd)\s*(?:là|la|:|=)\s*\S{4,}", re.I)),
+)
+
+
+def find_secret(text):
+    """Tên loại thông tin nhạy cảm đầu tiên thấy trong tin nhắn, hoặc None."""
+    for name, rx in _SECRET_PATTERNS:
+        if rx.search(text or ""):
+            return name
+    return None
+
+
 def run_agent(user_text=None, scheduled=None):
     """1 lượt: tin nhắn của người dùng, lệnh hẹn giờ (scheduled), hoặc lượt tự động."""
     global _turn
+    found = find_secret(user_text) if user_text else None
+    if found:
+        # Chặn từ đầu: không gửi tới Google, không lưu vào lịch sử chat.
+        raise ValueError(
+            f"Tin nhắn có vẻ chứa {found} nên tool KHÔNG gửi đi (chat được gửi tới Google). "
+            "Hãy xoá phần đó rồi gửi lại; token/cookie/mật khẩu nhập ở tab Page hoặc Cài đặt. "
+            "Nếu trước đây bạn từng dán thứ này vào chat thì nên đổi ngay (tạo token mới, đổi mật khẩu).")
     s = db.get_all_settings()
     api_key = s["gemini_api_key"]
     if not api_key:
