@@ -116,6 +116,8 @@ class Worker:
             db.add_log("warn", f"{prefix} không xem được tương tác: {fb_pages.clean_error(e)[:150]}")
             return ""
         likes, comments = st.get("reactions") or 0, st.get("comments") or 0
+        if item["bait_done"] == 1:      # không tính câu tương tác do chính Page đã comment
+            comments = max(0, comments - 1)
         liked = cfg["smart_likes"] > 0 and likes >= cfg["smart_likes"]
         talked = cfg["smart_comments"] > 0 and comments >= cfg["smart_comments"]
         if liked or talked:

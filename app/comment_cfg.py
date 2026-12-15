@@ -38,7 +38,7 @@ DEFAULT_EXTRA = "Detail below👇"
 DEFAULTS = {
     "link_on": 0, "link_min": 180, "link_max": 420,          # gắn link sau min–max phút (random mỗi bài)
     "smart_on": 0, "smart_check": 30,                        # 30 phút xem 1 lần: có tương tác thì gắn link luôn
-    "smart_likes": 3, "smart_comments": 1,
+    "smart_likes": 5, "smart_comments": 3,
     "bait_on": 0, "bait_delay": 30,                          # giây sau khi bài lên
     "extra_on": 0, "extra_text": DEFAULT_EXTRA,
 }
