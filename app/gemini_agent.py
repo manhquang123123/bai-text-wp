@@ -822,8 +822,6 @@ SETTING_RULES = {
     "slot_jitter_minutes": lambda v: v.isdigit() and int(v) <= 120,
     "default_slot_preset": lambda v: bool(slots.parse_preset(v)),
     "wp_status": lambda v: v in ("publish", "draft", "pending"),
-    "wp_link_comment_enabled": lambda v: v in ("0", "1"),
-    "wp_link_comment_text": lambda v: "{link}" in v and len(v) <= 1000,
     "wp_write_prompt": lambda v: 20 <= len(v) <= 4000,
     "bai_text_batch_cooldown_seconds": lambda v: v.isdigit() and int(v) <= 3600,
     "worker_autostart": lambda v: v in ("0", "1"),

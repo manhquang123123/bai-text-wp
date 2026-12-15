@@ -3,9 +3,11 @@
 ngay). Bài đã sang 'đã hẹn' thì Facebook giữ lịch, máy không cần mở tới
 giờ đăng."""
 
+import random
 import threading
 import time
 
+import comment_cfg
 import fb_api
 import fb_pages
 import slots
@@ -73,28 +75,70 @@ class Worker:
                 self._stop.wait(30)
 
     def _comment_links(self):
-        """Bài đã lên Facebook thì Page tự bình luận link bài WordPress."""
+        """Bài đã lên Facebook: comment câu tương tác sau N giây, comment link WordPress
+        theo giờ hẹn (hoặc sớm hơn nếu bài có tương tác). Cài đặt riêng theo site của Page."""
         if time.time() < self._link_check_at:
             return
-        self._link_check_at = time.time() + 60
-        s = db.get_all_settings()
-        if s["wp_link_comment_enabled"] != "1":
-            return
-        for item in db.items_need_link_comment():
+        self._link_check_at = time.time() + 20
+        now, stats_left = int(time.time()), 15
+        for item in db.items_need_comments():
             page = db.get_page(item["dest_page_id"])
-            # Bài nháp trên WordPress thì người ngoài không mở được link.
-            if not page or db.wp_config(page)["status"] != "publish":
+            if not page:
                 continue
+            cfg = comment_cfg.for_page(page)
+            pub = item["fb_live_ts"] or item["updated_at"]
             prefix = f"[#{item['id']} · {page['name']}]"
-            try:
-                fb_pages.comment(page, item["fb_post_id"], s["wp_link_comment_text"]
-                                 .replace("{link}", item["wp_post_url"]))
-            except ValueError as e:
-                db.update_item(item["id"], link_tries=item["link_tries"] + 1)
-                db.add_log("warn", f"{prefix} bình luận link lỗi: {e}")
+            if cfg["bait_on"] and not item["bait_done"] and now >= pub + cfg["bait_delay"]:
+                self._bait(item, page, cfg, prefix)
+            if not cfg["link_on"] or item["link_done"] or not item["wp_post_url"]:
                 continue
-            db.update_item(item["id"], link_done=1)
-            db.add_log("info", f"{prefix} Đã bình luận link WordPress.")
+            # Bài nháp trên WordPress thì người ngoài không mở được link.
+            if db.wp_config(page)["status"] != "publish":
+                continue
+            due = item["link_due_ts"] or pub + 120
+            reason = "đến giờ hẹn" if now >= due else ""
+            if not reason and cfg["smart_on"] and stats_left > 0:
+                gap = cfg["smart_check"] * 60
+                if now >= pub + gap and now - item["link_checked_ts"] >= gap:
+                    stats_left -= 1
+                    db.update_item(item["id"], link_checked_ts=now)
+                    reason = self._engaged(item, page, cfg, prefix)
+            if reason:
+                self._link(item, page, cfg, prefix, reason)
+
+    def _engaged(self, item, page, cfg, prefix):
+        try:
+            st = fb_pages.fetch_post_stats(page, item["fb_post_id"])
+        except Exception as e:  # noqa: BLE001 - token chết, bài chưa lên...: để lần sau
+            db.add_log("warn", f"{prefix} không xem được tương tác: {fb_pages.clean_error(e)[:150]}")
+            return ""
+        likes, comments = st.get("reactions") or 0, st.get("comments") or 0
+        liked = cfg["smart_likes"] > 0 and likes >= cfg["smart_likes"]
+        talked = cfg["smart_comments"] > 0 and comments >= cfg["smart_comments"]
+        if liked or talked:
+            return f"bài có tương tác ({likes} cảm xúc, {comments} bình luận)"
+        return ""
+
+    def _bait(self, item, page, cfg, prefix):
+        try:
+            fb_pages.comment(page, item["fb_post_id"], random.choice(cfg["bait_pool"]))
+        except ValueError as e:
+            db.update_item(item["id"], bait_done=2)
+            db.add_log("warn", f"{prefix} comment câu tương tác lỗi: {e}")
+            return
+        db.update_item(item["id"], bait_done=1)
+        db.add_log("info", f"{prefix} Đã comment câu tương tác.")
+
+    def _link(self, item, page, cfg, prefix, reason):
+        try:
+            fb_pages.comment(page, item["fb_post_id"],
+                             random.choice(cfg["link_pool"]).replace("{link}", item["wp_post_url"]))
+        except ValueError as e:
+            db.update_item(item["id"], link_tries=item["link_tries"] + 1)
+            db.add_log("warn", f"{prefix} bình luận link lỗi: {e}")
+            return
+        db.update_item(item["id"], link_done=1)
+        db.add_log("info", f"{prefix} Đã bình luận link WordPress ({reason}).")
 
     def process(self, item):
         page = db.get_page(item["dest_page_id"])
@@ -170,8 +214,12 @@ class Worker:
         if note:
             db.add_log("warn", f"{prefix} {note}.")
         db.add_log("info", f"{prefix} Đang đăng bài text...")
+        cfg = comment_cfg.for_page(page)
+        message = item["caption"]
+        if cfg["extra_on"] and cfg["extra_text"]:        # chèn thêm chữ cuối bài Facebook
+            message = message.rstrip() + "\n\n" + cfg["extra_text"]
         post_id, err = fb_api.create_fb_text_post(
-            page["page_id"], result[0], item["caption"], scheduled_ts,
+            page["page_id"], result[0], message, scheduled_ts,
             page["cookies"], proxies)
         if err and fb_api.is_auth_error(err):
             # Token vừa bị Facebook từ chối giữa đường: quét lại via, khớp
@@ -182,7 +230,7 @@ class Worker:
                 db.add_log("warn", f"{prefix} Token bị từ chối — thử lại bằng "
                                    f"token lấy từ {note} (khớp ID Page).")
                 post_id, err = fb_api.create_fb_text_post(
-                    page["page_id"], token, item["caption"], scheduled_ts,
+                    page["page_id"], token, message, scheduled_ts,
                     page["cookies"], proxies)
                 result = (token, page["name"])
             if err and fb_api.is_auth_error(err):
@@ -192,7 +240,10 @@ class Worker:
         if err:
             hint = fb_api.describe_error(err)
             return f"Lỗi đăng Facebook: {err}" + (f" — {hint}" if hint else "")
+        live_ts = scheduled_ts or int(time.time())
+        delay = random.randint(cfg["link_min"], max(cfg["link_min"], cfg["link_max"]))
         db.update_item(item["id"], status=db.STATUS_POSTED, fb_post_id=post_id,
+                       link_due_ts=live_ts + delay * 60, fb_live_ts=live_ts,
                        fb_link=fb_api.fb_post_link(page["page_id"], post_id, video=False),
                        error="")
         db.add_log("info", f"{prefix} Đã {'hẹn giờ' if scheduled_ts else 'đăng'}: {post_id}.")

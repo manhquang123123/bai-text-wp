@@ -97,7 +97,7 @@ _BAI_TEXT_FIELDS = ("caption", "status", "wp_title", "wp_content",
                     "wp_post_id", "wp_post_url", "wp_error", "fb_post_id",
                     "fb_link", "slot_date", "slot_time", "slot_ts", "error",
                     "link_done", "link_tries", "auto_ok", "dest_page_id", "group_child",
-                    "orig_caption")
+                    "orig_caption", "link_due_ts", "bait_done", "link_checked_ts", "fb_live_ts")
 MAX_LOGS = 2000
 
 
@@ -205,6 +205,7 @@ def init_db():
         id INTEGER PRIMARY KEY,
         name TEXT NOT NULL UNIQUE,
         co_post INTEGER NOT NULL DEFAULT 0)""")
+    run("CREATE TABLE IF NOT EXISTS site_comment_cfg (site_id INTEGER PRIMARY KEY, data TEXT NOT NULL)")
     # Ảnh đại diện WordPress theo site (file ảnh nằm ở data/wp_image/).
     run("CREATE TABLE IF NOT EXISTS wp_images (site_id INTEGER PRIMARY KEY,"
         " enabled INTEGER NOT NULL DEFAULT 1)")
@@ -227,6 +228,14 @@ def _migrate_bai_text_columns():
     for name in ("link_done", "link_tries", "auto_ok", "group_child"):
         if name not in cols:
             run(f"ALTER TABLE bai_text ADD COLUMN {name} INTEGER NOT NULL DEFAULT 0")
+    if "bait_done" not in cols:         # bài đã đăng trước khi có comment tương tác thì khỏi bù
+        run("ALTER TABLE bai_text ADD COLUMN bait_done INTEGER NOT NULL DEFAULT 0")
+        run("UPDATE bai_text SET bait_done = 1")
+    for name in ("link_due_ts", "link_checked_ts", "fb_live_ts"):
+        if name not in cols:
+            run(f"ALTER TABLE bai_text ADD COLUMN {name} INTEGER NOT NULL DEFAULT 0")
+            if name == "fb_live_ts":      # giờ bài lên Facebook (không bị đổi khi cập nhật dòng)
+                run("UPDATE bai_text SET fb_live_ts = COALESCE(NULLIF(slot_ts, 0), updated_at)")
     if "orig_caption" not in cols:      # caption gốc trước khi Muse dịch/xào lại
         run("ALTER TABLE bai_text ADD COLUMN orig_caption TEXT NOT NULL DEFAULT ''")
 
@@ -440,13 +449,13 @@ def copy_item(item, dest_page_id):
                (dest_page_id, *(item[k] for k in keys), now, now))
 
 
-def items_need_link_comment():
-    """Bài đã lên Facebook trong 24 giờ qua mà chưa có bình luận link WordPress."""
+def items_need_comments():
+    """Bài đã lên Facebook trong 24 giờ qua còn thiếu comment tương tác hoặc comment link."""
     now = int(time.time())
-    return run("SELECT * FROM bai_text WHERE status = ? AND wp_post_url <> ''"
-               " AND link_done = 0 AND link_tries < 3"
-               " AND COALESCE(NULLIF(slot_ts, 0), updated_at) BETWEEN ? AND ?"
-               " ORDER BY id", (STATUS_POSTED, now - 86400, now - 120), fetch=True)
+    return run("SELECT * FROM bai_text WHERE status = ? AND fb_post_id <> ''"
+               " AND (bait_done = 0 OR (link_done = 0 AND link_tries < 3 AND wp_post_url <> ''))"
+               " AND COALESCE(NULLIF(fb_live_ts, 0), updated_at) BETWEEN ? AND ?"
+               " ORDER BY id", (STATUS_POSTED, now - 86400, now), fetch=True)
 
 
 def update_item(item_id, **fields):

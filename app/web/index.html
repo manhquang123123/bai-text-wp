@@ -374,10 +374,10 @@
       <textarea id="s-cap-prompt" rows="3"></textarea>
     </div>
     <div class="card">
-      <h3>Bình luận link bài WordPress</h3>
-      <label class="inline"><input type="checkbox" id="s-lc-on"> Bài lên Facebook xong thì Page tự bình luận link bài WordPress (phần đăng bài phải đang chạy)</label>
-      <label>Câu bình luận, {link} là link bài</label>
-      <textarea id="s-lc-text" rows="2"></textarea>
+      <h3>Bình luận &amp; chèn chữ khi đăng Facebook</h3>
+      <p class="muted">Mỗi site (thị trường) một bộ riêng, chọn site để sửa. Cần bật phần đăng bài.</p>
+      <select id="cm-site" style="width:auto;min-width:280px"></select>
+      <div id="cm-body" style="margin-top:12px"></div>
     </div>
     <div class="card">
       <h3>Site WordPress khác</h3>
@@ -1055,8 +1055,6 @@ async function loadSettings() {
   $("s-wp-protocol").value = s.wp_proxy_protocol || "http";
   $("s-wp-category").value = s.wp_category || "";
   $("s-wp-language").value = s.wp_language || "English";
-  $("s-lc-on").checked = s.wp_link_comment_enabled === "1";
-  $("s-lc-text").value = s.wp_link_comment_text || "";
   await loadSites();
   $("s-wp-prompt").value = s.wp_write_prompt || "";
   $("s-cap-prompt").value = s.wp_caption_prompt || "";
@@ -1079,7 +1077,7 @@ $("s-save").onclick = () => api("PUT", "/settings", {
   wp_url: $("s-wp-url").value, wp_user: $("s-wp-user").value, wp_app_password: $("s-wp-app-password").value,
   wp_status: $("s-wp-status").value, wp_write_prompt: $("s-wp-prompt").value, wp_caption_prompt: $("s-cap-prompt").value,
   wp_proxy: $("s-wp-proxy").value, wp_proxy_protocol: $("s-wp-protocol").value, wp_category: $("s-wp-category").value, wp_language: $("s-wp-language").value,
-  wp_link_comment_enabled: $("s-lc-on").checked ? "1" : "0", wp_link_comment_text: $("s-lc-text").value,
+
   us_tz: $("s-tz").value, slot_jitter_minutes: $("s-jitter").value,
   bai_text_batch_size: $("s-batch").value, bai_text_batch_cooldown_seconds: $("s-cooldown").value,
 }).then(() => toast("Đã lưu.")).catch(e => toast(e.message, true));
@@ -1109,6 +1107,71 @@ const LANGS = [   // [tên tiếng Việt, ngôn ngữ gửi cho Muse]
   ["Tiếng Hàn", "Korean"], ["Tiếng Trung (giản thể)", "Simplified Chinese"], ["Tiếng Trung (phồn thể)", "Traditional Chinese"],
   ["Tiếng Filipino", "Filipino"]];
 document.getElementById("market-list").innerHTML = LANGS.map(([c, l]) => `<option value="${l}" label="${c}"></option>`).join("");
+// ---- Bình luận & chèn chữ, riêng từng site ----
+let _cm = null, _cmSites = [], _cmDefaults = {};
+async function loadComments(keep) {
+  const d = await api("GET", "/wp/comments");
+  _cmSites = d.sites; _cmDefaults = d.defaults;
+  const cur = keep ? $("cm-site").value : "0";
+  $("cm-site").innerHTML = d.sites.map(s => `<option value="${s.site_id}">${esc(s.label)} — ${esc(s.language || "English")}</option>`).join("");
+  $("cm-site").value = d.sites.some(s => String(s.site_id) === cur) ? cur : "0";
+  renderComments();
+}
+function renderComments(edit) {     // edit = bản đang sửa dở; trống = nạp lại từ server
+  const s = _cmSites.find(x => String(x.site_id) === $("cm-site").value); if (!s) return;
+  _cm = edit || { id: s.site_id, language: s.language || "English", cfg: JSON.parse(JSON.stringify(s.cfg)) };
+  const c = _cm.cfg, chk = v => v ? "checked" : "";
+  const pool = (key, title, note) => `<div class="sub"><h4>${title} <span class="muted" style="text-transform:none">(${c[key + "_pool"].length} mẫu${c[key + "_custom"] ? ", đã sửa" : ", mặc định"} — chọn ngẫu nhiên 1 mẫu mỗi bài)</span></h4>
+      ${note ? `<p class="muted">${note}</p>` : ""}
+      <div id="cm-${key}">${c[key + "_pool"].map((t, i) => `<div class="row" style="margin-bottom:8px;flex-wrap:nowrap;align-items:flex-start"><textarea data-pool="${key}" data-i="${i}" rows="2" style="flex:1">${esc(t)}</textarea><button data-pdel="${key}" data-i="${i}" class="danger">×</button></div>`).join("")}</div>
+      <div class="row" style="gap:10px"><button data-padd="${key}">+ Thêm mẫu</button>
+        <button data-ptr="${key}">🌐 Dịch bằng Muse sang ${esc(_cm.language)}</button><button data-preset="${key}">Khôi phục mặc định</button></div></div>`;
+  $("cm-body").innerHTML = `
+    <label class="inline"><input type="checkbox" data-k="link_on" ${chk(c.link_on)}> <b>Comment link bài WordPress</b> sau khi bài lên Facebook</label>
+    <div class="row" style="margin:10px 0 6px">Gắn link sau <input type="number" data-k="link_min" value="${c.link_min}" min="0" style="width:90px"> đến <input type="number" data-k="link_max" value="${c.link_max}" min="0" style="width:90px"> phút <span class="muted">(random mỗi bài; nếu bật "gắn sớm" thì đây là hạn chậm nhất)</span></div>
+    <div class="row" style="margin-bottom:10px"><label class="inline"><input type="checkbox" data-k="smart_on" ${chk(c.smart_on)}> Gắn link sớm khi bài có tương tác — cứ</label>
+      <input type="number" data-k="smart_check" value="${c.smart_check}" min="5" style="width:80px"> phút kiểm tra bằng token Page; từ
+      <input type="number" data-k="smart_likes" value="${c.smart_likes}" min="0" style="width:80px"> cảm xúc hoặc
+      <input type="number" data-k="smart_comments" value="${c.smart_comments}" min="0" style="width:80px"> bình luận thì gắn link luôn</div>
+    ${pool("link", "Mẫu comment link", "Mỗi mẫu phải chứa {link} — chỗ chèn link bài WP.")}
+    <div class="sub"><label class="inline"><input type="checkbox" data-k="bait_on" ${chk(c.bait_on)}> <b>Comment câu tương tác</b> sau khi bài lên</label>
+      <span style="margin-left:12px">sau <input type="number" data-k="bait_delay" value="${c.bait_delay}" min="0" style="width:80px"> giây</span></div>
+    ${pool("bait", "Mẫu câu tương tác")}
+    <div class="sub"><label class="inline"><input type="checkbox" data-k="extra_on" ${chk(c.extra_on)}> <b>Chèn thêm chữ ở cuối bài đăng Facebook</b></label>
+      <input data-k="extra_text" value="${esc(c.extra_text)}" style="margin-top:8px"></div>
+    <div class="row" style="margin-top:12px"><button class="primary" id="cm-save">Lưu cho site này</button></div>`;
+}
+function cmSync() {            // đọc lại ô nhập vào _cm.cfg (trước khi thêm/xoá mẫu, dịch, lưu)
+  for (const el of $("cm-body").querySelectorAll("[data-k]")) _cm.cfg[el.dataset.k] = el.type === "checkbox" ? (el.checked ? 1 : 0) : (el.type === "number" ? Number(el.value) : el.value);
+  for (const el of $("cm-body").querySelectorAll("textarea[data-pool]")) _cm.cfg[el.dataset.pool + "_pool"][Number(el.dataset.i)] = el.value;
+  for (const k of ["link", "bait"]) _cm.cfg[k + "_custom"] = JSON.stringify(_cm.cfg[k + "_pool"]) !== JSON.stringify(_cmDefaults[k + "_pool"]);
+}
+$("cm-site").onchange = () => renderComments();
+$("cm-body").onclick = async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  try {
+    if (b.id === "cm-save") {
+      cmSync();
+      const body = { ..._cm.cfg, link_pool: _cmEdited("link"), bait_pool: _cmEdited("bait") };
+      delete body.link_custom; delete body.bait_custom;
+      await api("PUT", `/wp/comments/${_cm.id}`, body); toast("Đã lưu."); return loadComments(true);
+    }
+    cmSync();
+    const key = b.dataset.padd || b.dataset.pdel || b.dataset.ptr || b.dataset.preset, pool = _cm.cfg[key + "_pool"];
+    if (b.dataset.padd) { pool.push(""); _cm.cfg[key + "_custom"] = true; }
+    else if (b.dataset.pdel) { pool.splice(Number(b.dataset.i), 1); _cm.cfg[key + "_custom"] = true; }
+    else if (b.dataset.preset) { _cm.cfg[key + "_pool"] = [..._cmDefaults[key + "_pool"]]; _cm.cfg[key + "_custom"] = false; }
+    else if (b.dataset.ptr) {
+      b.disabled = true; b.textContent = "Đang nhờ Muse dịch…";
+      try { _cm.cfg[key + "_pool"] = (await api("POST", `/wp/comments/${_cm.id}/translate`, { which: key })).pool; _cm.cfg[key + "_custom"] = true; toast("Đã dịch, bấm Lưu để giữ."); }
+      finally { b.disabled = false; }
+    }
+    renderComments(_cm);
+  } catch (err) { toast(err.message, true); renderComments(_cm); }
+};
+function _cmEdited(key) {       // pool chưa sửa thì gửi rỗng để site dùng mặc định
+  const c = _cm.cfg; return c[key + "_custom"] ? c[key + "_pool"].filter(t => t.trim()) : [];
+}
 let _wiSite = 0;
 async function loadImages() {
   const d = await api("GET", "/wp/images");
@@ -1149,6 +1212,7 @@ $("wi-file").onchange = async () => {
 async function loadSites() {
   _sites = (await api("GET", "/wp/sites")).sites;
   loadImages().catch(() => {});
+  loadComments(true).catch(() => {});
   $("ws-rows").innerHTML = _sites.map(s => `<tr><td>${esc(s.url)}${s.language ? ` <span class="badge">${esc(s.language)}</span>` : ""}</td><td>${esc(s.user)}</td>
     <td><button data-wsedit="${s.id}">Sửa</button> <button data-wsdel="${s.id}" class="danger">Xoá</button></td></tr>`).join("")
     || `<tr><td colspan="3" class="muted">Chỉ đang dùng site mặc định.</td></tr>`;

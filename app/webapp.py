@@ -48,6 +48,7 @@ import fb_posts
 import agent_skills
 import updater
 import wp_image
+import comment_cfg
 import gemini_agent
 import muse2api_link
 import paths
@@ -208,6 +209,7 @@ class Handler(BaseHTTPRequestHandler):
             (r"/groups(?:/(\d+))?", self._groups),
             (r"/wp/sites(?:/(\d+))?", self._wp_sites),
             (r"/wp/images(?:/(\d+))?", self._wp_images),
+            (r"/wp/comments(?:/(\d+)(?:/(translate))?)?", self._wp_comments),
             (r"/wp/test", self._wp_test),
             (r"/telegram(?:/(test|detect))?", self._telegram),
             (r"/agent/messages", self._agent_messages),
@@ -670,6 +672,30 @@ class Handler(BaseHTTPRequestHandler):
 
     # ---------------- WordPress ----------------
 
+    def _wp_comments(self, method, site_id, action, query, data):
+        """Bình luận link / câu tương tác / chèn chữ cuối bài, riêng từng site (0 = mặc định)."""
+        sites = [(0, db.wp_config()["url"] or "Site mặc định", db.get_all_settings()["wp_language"])] + [
+            (s["id"], s["url"], s["language"]) for s in db.list_wp_sites()]
+        if site_id is None:
+            if method != "GET":
+                raise ApiError("method không hỗ trợ", status=405)
+            return self._ok(sites=[{"site_id": i, "label": label, "language": lang, "cfg": comment_cfg.get(i)}
+                                   for i, label, lang in sites],
+                            defaults={"link_pool": comment_cfg.DEFAULT_LINK_POOL,
+                                      "bait_pool": comment_cfg.DEFAULT_BAIT_POOL})
+        site_id = int(site_id)
+        if site_id not in {s[0] for s in sites}:
+            raise ApiError("không thấy site", status=404)
+        try:
+            if method == "PUT" and action is None:
+                comment_cfg.save(site_id, data)
+                return self._ok()
+            if method == "POST" and action == "translate":
+                return self._ok(pool=comment_cfg.translate(site_id, str(data.get("which") or "")))
+        except ValueError as e:
+            raise ApiError(str(e))
+        raise ApiError("method không hỗ trợ", status=405)
+
     def _wp_images(self, method, site_id, query, data):
         """Ảnh đại diện WordPress của từng site (0 = site mặc định)."""
         if site_id is None:
@@ -698,6 +724,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._ok(sites=db.list_wp_sites())
         if method == "DELETE" and site_id:
             wp_image.delete(int(site_id))
+            comment_cfg.delete(int(site_id))
             db.delete_wp_site(int(site_id))
             return self._ok()
         if (method, site_id is None) not in (("POST", True), ("PUT", False)):
@@ -976,9 +1003,6 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError("trạng thái bài WordPress không hợp lệ")
         if len(str(data.get("wp_url") or "")) > 300:
             raise ApiError("link site WordPress quá dài")
-        comment = str(data.get("wp_link_comment_text") or "")
-        if comment and ("{link}" not in comment or len(comment) > 1000):
-            raise ApiError("câu bình luận phải có {link} và dưới 1000 ký tự")
         db.set_settings(data)
         self._ok()
 
@@ -1026,6 +1050,7 @@ def main():
     fb_posts.init()
     fb_pages.init()
     agent_skills.init()
+    comment_cfg.init()
     server = None
     port = PORT_START
     for port in range(PORT_START, PORT_START + 10):
