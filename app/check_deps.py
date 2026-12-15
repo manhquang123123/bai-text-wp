@@ -36,7 +36,7 @@ CHECKS = [
     ("requests", "requests[socks]"),   # HTTP + proxy socks5/socks5h
     ("socks", "PySocks"),              # proxy socks5 (đi kèm requests[socks])
     ("curl_cffi", "curl_cffi"),        # gọi Graph API bằng token via
-    ("playwright", "playwright"),      # tìm Reel của Page khác
+    ("playwright", "playwright"),      # cào bài của Page khác
     ("tzdata", "tzdata"),              # cơ sở dữ liệu múi giờ (Windows
                                        # không có sẵn, zoneinfo cần nó
                                        # để giờ Mỹ đúng quanh năm)
@@ -286,13 +286,13 @@ def ensure_muse2api(folder=MUSE2API_DIR, runner=None):
 
 
 def ensure_chromium(runner=None):
-    """Trình duyệt Chromium cho phần Tìm Reel; đã có thì qua ngay."""
+    """Trình duyệt Chromium cho phần cào bài Page; đã có thì qua ngay."""
     probe = ("import os, sys; from playwright.sync_api import sync_playwright\n"
              "with sync_playwright() as p:\n"
              "    sys.exit(not os.path.exists(p.chromium.executable_path))")
     if _quiet([sys.executable, "-c", probe], runner):
         return True
-    print("Đang tải trình duyệt Chromium cho phần Tìm Reel (đợi vài phút)...")
+    print("Đang tải trình duyệt Chromium để cào bài Page (đợi vài phút)...")
     return _run([sys.executable, "-m", "playwright", "install", "chromium"],
                 runner).returncode == 0
 
@@ -330,7 +330,7 @@ def main(argv=None):
               "vẫn mở, riêng Muse2api chưa dùng được. Kiểm tra mạng rồi tắt, "
               "mở lại tool.")
     if code == 0 and not check_only and not ensure_chromium():
-        print("CHÚ Ý: chưa tải được Chromium. Tool vẫn mở, riêng Tìm Reel chưa "
+        print("CHÚ Ý: chưa tải được Chromium. Tool vẫn mở, riêng cào bài Page chưa "
               "dùng được. Kiểm tra mạng rồi mở lại tool.")
     if code == 0 and not check_only:
         ensure_shortcuts()

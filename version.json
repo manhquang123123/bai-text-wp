@@ -1,7 +1,7 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "repo": "manhquang123123/bai-text-wp",
   "highlights": [
-    "Thêm giao diện Sáng/Tối (tab Cài đặt), cào ẩn, lệnh Gemini tự học và hẹn giờ."
+    "Cào rồi chia bài theo chủ đề (Gemini xếp bài vào Page có định hướng hợp nhất)."
   ]
 }
