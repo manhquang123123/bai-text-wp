@@ -1,0 +1,9 @@
+fastapi>=0.115
+uvicorn[standard]>=0.32
+pydantic>=2.9
+requests>=2.32
+websocket-client>=1.8
+python-multipart>=0.0.9
+youtube-transcript-api>=1.2
+PySocks>=1.7
+yt-dlp>=2025.1.1

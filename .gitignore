@@ -1,0 +1,24 @@
+# Dữ liệu riêng: Page, token, cookie, acc Muse, key... KHÔNG bao giờ đưa lên GitHub
+data/
+
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+
+# Khoá, môi trường, log
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.log
+*.bak
+*.zip
+
+# Máy
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

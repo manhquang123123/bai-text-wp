@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài text + WordPress</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, "Segoe UI", Arial, sans-serif; margin: 0; background: #f0f2f5; color: #1c1e21; font-size: 14px; }
+  header { background: #1877f2; color: #fff; padding: 10px 18px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  header h1 { font-size: 17px; margin: 0; }
+  #worker-bar { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .pill { padding: 4px 12px; border-radius: 20px; font-weight: 600; background: #e4e6eb; color: #333; }
+  .pill.run { background: #42b72a; color: #fff; }
+  nav { display: flex; gap: 4px; flex-wrap: wrap; padding: 8px 18px; background: #fff; border-bottom: 1px solid #dddfe2; }
+  nav button.active { background: #e7f3ff; color: #1877f2; border-color: #9ec9ff; font-weight: 600; }
+  main { padding: 14px 18px 40px; }
+  .card { background: #fff; border: 1px solid #dddfe2; border-radius: 10px; padding: 14px; margin-bottom: 12px; }
+  h3 { margin: 0 0 10px; font-size: 15px; }
+  button { cursor: pointer; border: 1px solid #ccd0d5; background: #fff; padding: 6px 12px; border-radius: 6px; font-size: 13px; }
+  button.primary { background: #1877f2; color: #fff; border-color: #1877f2; }
+  button.danger { color: #c00; }
+  button:disabled { opacity: .5; cursor: default; }
+  input, select, textarea { font: inherit; padding: 6px 8px; border: 1px solid #ccd0d5; border-radius: 6px; max-width: 100%; }
+  textarea { width: 100%; resize: vertical; }
+  label { display: block; font-size: 12px; color: #606770; margin-bottom: 3px; }
+  label.inline { display: inline-flex; gap: 5px; align-items: center; margin: 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 10px; }
+  .grid input, .grid select { width: 100%; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .muted { color: #65676b; font-size: 12px; }
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; background: #e4e6eb; color: #333; }
+  .badge.ok { background: #e3f6e0; color: #1f7a10; }
+  .badge.danger { background: #ffe0e0; color: #b00000; }
+  .badge.wait { background: #fff3cd; color: #8a6100; }
+  .err { color: #a00; font-size: 13px; white-space: pre-line; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 7px 6px; border-top: 1px solid #eceef1; vertical-align: top; }
+  .mono { font-family: Consolas, monospace; }
+  .cap { max-width: 420px; white-space: pre-wrap; max-height: 90px; overflow: auto; }
+  #logs { max-height: 65vh; overflow: auto; font-family: Consolas, monospace; font-size: 12px; white-space: pre-wrap; }
+  .lv-error { color: #c00; } .lv-warn { color: #8a6100; }
+  #toast { display: none; position: fixed; bottom: 20px; right: 20px; max-width: 420px; background: #1c1e21; color: #fff; padding: 10px 16px; border-radius: 8px; z-index: 99; }
+  #toast.bad { background: #b00020; }
+  main:has(#view-muse:not([hidden])) { padding: 8px 8px 0; }
+  #view-muse:not([hidden]) { display: flex; flex-direction: column; height: calc(100vh - 112px); min-height: 500px; }
+  #view-muse > .card { padding: 6px 12px; margin-bottom: 8px; }
+  #muse-box { flex: 1; min-height: 0; }
+  #m2a { display: block; width: 100%; height: 100%; border: 0; background: #fff; border-radius: 10px; }
+  #ag-log { height: 46vh; min-height: 240px; overflow: auto; border: 1px solid #eceef1; border-radius: 8px; padding: 10px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 8px; }
+  .msg { max-width: 85%; padding: 8px 12px; border-radius: 12px; white-space: pre-wrap; overflow-wrap: anywhere; background: #f0f2f5; align-self: flex-start; }
+  .msg.user { background: #1877f2; color: #fff; align-self: flex-end; }
+  dialog { border: 0; border-radius: 10px; padding: 16px; width: min(1000px, 94vw); max-height: 90vh; overflow: auto; }
+  dialog::backdrop { background: rgba(0,0,0,.55); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(125px, 1fr)); gap: 8px; margin: 12px 0; }
+  .tile { background: #f0f2f5; border-radius: 8px; padding: 10px; }
+  .tile b { display: block; font-size: 19px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Bài text + WordPress</h1>
+  <span id="clock"></span>
+  <div id="worker-bar">
+    <span id="worker-pill" class="pill">Đăng bài: …</span>
+    <span id="worker-current"></span>
+    <button id="up-badge" hidden class="primary" title="Mở tab Cài đặt để cập nhật">⬆ Có bản mới</button>
+    <button id="btn-worker"></button>
+  </div>
+</header>
+<nav id="nav">
+  <button data-view="agent">🤖 AI Agent</button>
+  <button data-view="baitext">📝 Bài text</button>
+  <button data-view="reels">🔎 Cào bài Page</button>
+  <button data-view="pages">📄 Page</button>
+  <button data-view="muse">🎨 Tài khoản Muse</button>
+  <button data-view="telegram">📨 Telegram</button>
+  <button data-view="settings">⚙️ Cài đặt</button>
+  <button data-view="logs">📋 Nhật ký</button>
+</nav>
+<main>
+
+  <!-- ======================== AI Agent ======================== -->
+  <section id="view-agent" hidden>
+    <div class="card">
+      <h3>Ra lệnh cho Gemini</h3>
+      <div id="ag-log"></div>
+      <textarea id="ag-text" rows="2" placeholder="Vd: Page nào tháng này tốt nhất? Viết 3 bài mẹo bếp cho Page X."></textarea>
+      <div class="row" style="margin-top:6px">
+        <button class="primary" id="ag-send">Gửi</button>
+        <button id="ag-clear">Hội thoại mới</button>
+        <span id="ag-busy" class="muted"></span>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Lệnh Gemini đã học</h3>
+      <p class="muted">Dạy bằng cách nhắn, vd: "học lệnh tin-sang: cào 10 bài từ link X, chia đều cho các Page". Sau đó chỉ cần nhắn "tin-sang".</p>
+      <table><thead><tr><th>Lệnh</th><th>Các bước</th><th>Đã dùng</th><th></th></tr></thead><tbody id="ag-cmds"></tbody></table>
+      <h3 style="margin-top:16px">Lịch chạy lệnh</h3>
+      <p class="muted">Đặt bằng cách nhắn, vd: "mỗi sáng 8h chạy lệnh tin-sang". Giờ máy; tool phải đang mở.</p>
+      <table><thead><tr><th>Lệnh</th><th>Lần tới</th><th>Kết quả gần nhất</th><th></th></tr></thead><tbody id="ag-scheds"></tbody></table>
+      <details style="margin-top:14px"><summary id="ag-tools-sum">Gemini làm được những gì</summary><div id="ag-tools" style="margin-top:8px"></div></details>
+    </div>
+    <div class="card">
+      <h3>Cấu hình</h3>
+      <div class="grid">
+        <div><label>Gemini API key</label><input id="ag-key" type="password" autocomplete="off"></div>
+        <div><label>Model</label><input id="ag-model" class="mono"></div>
+        <div><label>Tự chạy mỗi (giờ)</label><input id="ag-interval" type="number" min="0.5" step="0.5"></div>
+      </div>
+      <label class="inline"><input type="checkbox" id="ag-enabled"> Tự chạy: Gemini tự chọn bài, phân bổ Page, duyệt và đăng mà không hỏi lại</label>
+      <div style="margin-top:10px"><label>Ghi chú dài hạn (agent_memory.md) — Gemini đọc mỗi lượt và tự cập nhật, bạn sửa tay được</label>
+        <textarea id="ag-memory" rows="8" class="mono"></textarea></div>
+      <div class="row" style="margin-top:8px"><button class="primary" id="ag-save">Lưu</button><button id="ag-test">Thử kết nối</button></div>
+    </div>
+  </section>
+
+  <!-- ======================== Bài text ======================== -->
+  <section id="view-baitext">
+    <div class="card">
+      <h3>Lấy caption bài đã cào làm Bài text</h3>
+      <p class="muted">Sang tab Cào bài Page, cào caption bài viết của Page khác trước. Bài ở đây sẽ: đăng lại NGUYÊN VĂN caption đó lên Facebook (status text, không media), đồng thời nhờ Muse viết tiếp caption thành bài dài hơn để đăng lên WordPress.</p>
+      <label class="inline"><input type="checkbox" id="bt-auto"> Tự duyệt (bỏ qua bước chờ duyệt, tự đăng WordPress + xếp giờ Facebook ngay khi Muse viết xong)</label>
+    </div>
+    <div class="card">
+      <h3>✨ AI tự nghĩ chủ đề &amp; viết bài mới (không cần cào)</h3>
+      <p class="muted">Không lấy caption từ Page nào cả — chỉ cho Muse biết 1 lĩnh vực/định hướng, Muse tự nghĩ ra các chủ đề mới rồi viết luôn cả caption Facebook lẫn bài WordPress từ đầu.</p>
+      <div class="grid">
+        <div><label>Lĩnh vực / định hướng (vd "mẹo vặt gia đình")</label><input id="tp-niche"></div>
+        <div><label>Số bài muốn tạo</label><input id="tp-n" type="number" min="1" max="30" value="5" style="max-width:100px"></div>
+        <div><label>Page đích</label><select id="tp-page"></select></div>
+      </div>
+      <button class="primary" id="tp-go">✨ Tạo chủ đề &amp; viết bài ngay</button>
+      <span id="tp-status" class="muted"></span>
+      <hr style="margin:14px 0;border:none;border-top:1px solid #e4e6eb">
+      <label class="inline"><input type="checkbox" id="ap-enabled"> 🔁 Tự động lặp lại — không cần bấm tay, cứ tới giờ là tự nghĩ chủ đề mới + viết bài</label>
+      <div class="grid" style="margin-top:8px">
+        <div><label>Cách nhau (giờ)</label><input id="ap-interval" type="number" min="0.1" step="0.5" value="24" style="max-width:120px"></div>
+      </div>
+      <span id="ap-status" class="muted"></span>
+    </div>
+    <div class="card">
+      <h3>Danh sách</h3>
+      <div class="row" style="margin-bottom:8px">
+        <button id="bt-retry-all">🔄 Chạy lại tất cả bài lỗi</button>
+        <button id="bt-refresh">↻ Tải lại</button>
+      </div>
+      <table>
+        <thead><tr><th>#</th><th>Page</th><th>Caption gốc / Chủ đề</th><th>Trạng thái</th><th>Giờ đăng FB</th><th>WordPress</th><th>Facebook</th><th></th></tr></thead>
+        <tbody id="bt-rows"></tbody>
+      </table>
+      <p id="bt-empty" class="muted" hidden>Chưa có bài nào — qua tab Cào bài Page, bấm "Lấy làm Bài text" ở 1 bài.</p>
+    </div>
+  </section>
+
+  <!-- ======================== Cào bài Page ======================== -->
+  <section id="view-reels" hidden>
+    <div class="card">
+      <h3>Cào bài viết (status) của Page khác</h3>
+      <p class="muted">Cào bài text/status thường trên dòng thời gian của Page — không cào Reel/video.</p>
+      <textarea id="r-links" rows="3" placeholder="https://www.facebook.com/<trang>&#10;Mỗi dòng 1 link Page"></textarea>
+      <div class="grid" style="margin-top:10px">
+        <div><label>Số bài tối đa / Page</label><input id="r-max" type="number" value="50" min="1"></div>
+        <div><label>Proxy (tuỳ chọn)</label><input id="r-proxy" placeholder="host:port hoặc host:port:user:pass"></div>
+      </div>
+      <div class="row">
+        <button id="r-login">Đăng nhập Facebook (profile chính)</button>
+        <button class="primary" id="r-scan">Bắt đầu cào</button>
+        <button class="danger" id="r-stop">Dừng</button>
+        <label class="inline" style="margin:0" title="Áp dụng từ lần cào kế tiếp, kể cả khi Gemini tự cào"><input type="checkbox" id="r-hidden"> Cào ẩn (không hiện cửa sổ)</label>
+        <span id="r-job" class="muted"></span>
+      </div>
+      <p class="muted">Cào không ra bài nào: xem thư mục <code>data/debug/</code> (dữ liệu thô lưu lại) để báo lại, chỉnh cách nhận diện bài viết.</p>
+    </div>
+    <div class="card">
+      <h3>Bài đã cào</h3>
+      <div class="row" style="margin-bottom:8px">
+        <button id="r-refresh">↻ Tải lại</button>
+        <button class="danger" id="r-clear">Xoá hết</button>
+        <select id="r-sort" style="width:auto"><option value="new">Mới nhất</option><option value="score">Nổi bật nhất</option></select>
+      </div>
+      <table>
+        <thead><tr><th>Page</th><th>Nội dung</th><th>Cảm xúc</th><th>Bình luận</th><th>Chia sẻ</th><th title="Tương tác gấp mấy lần mức giữa của Page nguồn">Nổi bật</th><th></th></tr></thead>
+        <tbody id="r-rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ======================== Page ======================== -->
+  <section id="view-pages" hidden>
+    <div class="card">
+      <h3>Thêm Page Facebook (đích đăng lại)</h3>
+      <div class="grid">
+        <div><label>Tên Page</label><input id="p-name"></div>
+        <div><label>ID Page (để trống nếu token chỉ quản lý 1 Page trùng tên)</label><input id="p-id"></div>
+        <div><label>Token Page</label><input id="p-token"></div>
+        <div><label>Cookie (tuỳ chọn)</label><input id="p-cookies"></div>
+        <div><label>Proxy (tuỳ chọn)</label><input id="p-proxy"></div>
+        <div><label>Khung giờ đăng (vd 03:00,09:00,15:00,21:00)</label><input id="p-slots" placeholder="03:00,09:00,15:00,21:00"></div>
+      </div>
+      <button class="primary" id="p-add">+ Thêm Page</button>
+    </div>
+    <div class="card">
+      <h3>Danh sách Page</h3>
+      <table>
+        <thead><tr><th>Tên</th><th>ID Page</th><th>Trạng thái token</th><th>Nhóm</th><th>Site WordPress</th><th></th></tr></thead>
+        <tbody id="p-rows"></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h3>Nhóm Page</h3>
+      <p class="muted">Bật "Đăng chung": duyệt bài ở 1 Page thì các Page cùng nhóm đăng theo (chung 1 bài WordPress, mỗi Page theo khung giờ riêng). Chọn nhóm cho Page ở cột Nhóm phía trên.</p>
+      <div class="row"><input id="g-name" placeholder="Tên nhóm mới" style="max-width:260px"><button id="g-add">+ Thêm nhóm</button></div>
+      <table style="margin-top:10px"><thead><tr><th>Nhóm</th><th>Đăng chung</th><th></th></tr></thead><tbody id="g-rows"></tbody></table>
+    </div>
+    <div class="card">
+      <h3>Via dự phòng (chữa token Page khi chết)</h3>
+      <p class="muted">Dán thêm token user (via) không gắn với Page nào — khi token của 1 Page chết, tool quét các via này (khớp theo ID Page) để lấy lại token. Mỗi dòng: <code>tên|token|cookie|proxy|giao thức</code> (chỉ token là bắt buộc).</p>
+      <textarea id="v-lines" rows="3"></textarea>
+      <div class="row">
+        <button id="v-add">+ Thêm via</button>
+        <button id="v-scan">🔍 Quét tất cả via</button>
+        <span id="v-job" class="muted"></span>
+      </div>
+      <table style="margin-top:10px">
+        <thead><tr><th>Via</th><th>Proxy</th><th></th></tr></thead>
+        <tbody id="v-rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ======================== Tài khoản Muse ======================== -->
+  <section id="view-muse" hidden>
+    <div class="card row"><span id="muse-status">Đang kiểm tra…</span><button id="muse-reload">⟳ Tải lại</button></div>
+    <div class="card row" style="flex-wrap:wrap;gap:8px">
+      <input type="file" id="am-file" accept=".txt" style="max-width:260px">
+      <button id="am-upload">📄 Đăng nhập acc Muse từ file</button>
+      <button id="am-retry">↻ Thử đăng nhập lại acc lỗi</button>
+      <label class="inline" style="margin:0"><input type="checkbox" id="am-hidden"> Ẩn cửa sổ Chrome</label>
+      <span id="am-status" class="muted"></span>
+    </div>
+    <pre id="am-log" class="card" hidden style="white-space:pre-wrap;max-height:260px;overflow:auto"></pre>
+    <div id="muse-box"></div>
+  </section>
+
+  <!-- ======================== Telegram ======================== -->
+  <section id="view-telegram" hidden>
+    <div class="card">
+      <h3>Telegram</h3>
+      <p class="muted">Tạo bot qua @BotFather để lấy Bot Token. Sau khi điền Token, nhắn bất kỳ gì cho bot rồi bấm "Tự dò Chat ID".</p>
+      <label class="inline"><input type="checkbox" id="tg-enabled"> Bật Telegram: báo lỗi và chat 2 chiều với AI Agent</label>
+      <div class="grid" style="margin-top:10px">
+        <div><label>Bot Token</label><input id="tg-token" class="mono"></div>
+        <div><label>Chat ID</label><input id="tg-chat" class="mono"></div>
+      </div>
+      <div class="row">
+        <button id="tg-detect">Tự dò Chat ID</button>
+        <button id="tg-test">Gửi thử</button>
+        <button class="primary" id="tg-save">Lưu</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================== Cài đặt ======================== -->
+  <section id="view-settings" hidden>
+    <div class="card">
+      <h3>Cập nhật tool</h3>
+      <p class="muted">Lấy bản mới từ GitHub. Chỉ thay mã chương trình, <b>không đụng</b> vào Page, token, acc Muse, cài đặt (thư mục data). Bản cũ được lưu ở data/backups.</p>
+      <div class="row">
+        <span id="up-info"></span>
+        <button id="up-check">Kiểm tra bản mới</button>
+        <button class="primary" id="up-apply" hidden>Cập nhật và mở lại</button>
+      </div>
+      <div id="up-detail" class="muted" style="margin-top:6px;white-space:pre-wrap"></div>
+    </div>
+    <div class="card">
+      <h3>WordPress</h3>
+      <p class="muted">Tạo Application Password ở WordPress: Users → Profile → Application Passwords (KHÔNG dùng mật khẩu đăng nhập thường).</p>
+      <div class="grid">
+        <div><label>Link site</label><input id="s-wp-url" placeholder="https://example.com"></div>
+        <div><label>Username</label><input id="s-wp-user"></div>
+        <div><label>Application Password</label><input id="s-wp-app-password"></div>
+        <div><label>Trạng thái bài đăng</label>
+          <select id="s-wp-status"><option value="publish">Đăng công khai ngay</option><option value="draft">Lưu nháp</option><option value="pending">Chờ duyệt (pending)</option></select>
+        </div>
+      </div>
+      <div class="grid">
+        <div><label>Proxy cho WordPress (tuỳ chọn)</label><input id="s-wp-proxy" placeholder="host:port:user:pass"></div>
+        <div><label>Giao thức proxy</label><select id="s-wp-protocol"><option>http</option><option>https</option><option>socks5</option></select></div>
+        <div><label>Slug chuyên mục (tuỳ chọn)</label><input id="s-wp-category" placeholder="news"></div>
+      </div>
+      <div class="row"><button id="s-wp-test">Kiểm tra kết nối</button><span id="s-wp-result" class="muted"></span></div>
+      <label style="margin-top:10px">Hướng dẫn Muse viết bài WordPress từ caption</label>
+      <textarea id="s-wp-prompt" rows="4"></textarea>
+    </div>
+    <div class="card">
+      <h3>Bình luận link bài WordPress</h3>
+      <label class="inline"><input type="checkbox" id="s-lc-on"> Bài lên Facebook xong thì Page tự bình luận link bài WordPress (phần đăng bài phải đang chạy)</label>
+      <label>Câu bình luận, {link} là link bài</label>
+      <textarea id="s-lc-text" rows="2"></textarea>
+    </div>
+    <div class="card">
+      <h3>Site WordPress khác</h3>
+      <p class="muted">Ngoài site mặc định ở trên. Gán site cho từng Page ở tab Page. Nút trong khung này lưu riêng, không cần bấm "Lưu cài đặt".</p>
+      <table><thead><tr><th>Site</th><th>Username</th><th></th></tr></thead><tbody id="ws-rows"></tbody></table>
+      <div class="grid" style="margin-top:10px">
+        <div><label>Link site</label><input id="ws-url" placeholder="https://example.com"></div>
+        <div><label>Username</label><input id="ws-user"></div>
+        <div><label>Application Password</label><input id="ws-app_password"></div>
+        <div><label>Trạng thái bài</label><select id="ws-status"><option value="publish">Đăng công khai ngay</option><option value="draft">Lưu nháp</option><option value="pending">Chờ duyệt</option></select></div>
+        <div><label>Proxy (tuỳ chọn)</label><input id="ws-proxy"></div>
+        <div><label>Giao thức proxy</label><select id="ws-protocol"><option>http</option><option>https</option><option>socks5</option></select></div>
+        <div><label>Slug chuyên mục (tuỳ chọn)</label><input id="ws-category"></div>
+      </div>
+      <div class="row"><button id="ws-save">+ Thêm site</button><button id="ws-test">Kiểm tra</button><button id="ws-new" hidden>Huỷ sửa</button></div>
+    </div>
+    <div class="card">
+      <h3>Lịch đăng Facebook</h3>
+      <div class="grid">
+        <div><label>Múi giờ</label><input id="s-tz"></div>
+        <div><label>Random ± phút quanh mốc giờ</label><input id="s-jitter" type="number"></div>
+        <div><label>Số bài gửi Muse viết mỗi đợt</label><input id="s-batch" type="number"></div>
+        <div><label>Nghỉ giữa đợt (giây)</label><input id="s-cooldown" type="number"></div>
+      </div>
+    </div>
+    <button class="primary" id="s-save">Lưu cài đặt</button>
+  </section>
+
+  <!-- ======================== Nhật ký ======================== -->
+  <section id="view-logs" hidden>
+    <div class="card">
+      <div class="row" style="margin-bottom:8px">
+        <button id="log-refresh">↻ Tải lại</button>
+        <button class="danger" id="log-clear">Xoá hết</button>
+      </div>
+      <div id="logs"></div>
+    </div>
+  </section>
+
+</main>
+<dialog id="st-dlg">
+  <div class="row"><h3 style="margin:0">Trạng thái Page: <span id="st-name"></span></h3><span id="st-time" class="muted"></span>
+    <span style="flex:1"></span><button id="st-ai">🤖 Gemini phân tích</button><button id="st-refresh">↻ Làm mới</button><button id="st-close">Đóng</button></div>
+  <div class="tiles" id="st-tiles"></div>
+  <div id="st-text" style="white-space:pre-wrap"></div>
+  <div class="row" style="margin:12px 0 4px"><b>Top 10 bài</b>
+    <select id="st-days"><option value="1">24 giờ</option><option value="7">7 ngày</option><option value="30" selected>30 ngày</option></select>
+    <select id="st-by"><option value="views">Lượt xem</option><option value="reactions">Cảm xúc</option><option value="comments">Bình luận</option></select></div>
+  <div style="overflow:auto"><table><thead><tr><th>#</th><th>Bài</th><th>Đăng lúc</th><th>Lượt xem</th><th>Người xem</th><th>Cảm xúc</th><th>Bình luận</th><th>Chia sẻ</th><th>Lượt nhấp</th></tr></thead><tbody id="st-rows"></tbody></table></div>
+</dialog>
+<div id="toast"></div>
+<script>
+const $ = id => document.getElementById(id);
+let toastTimer = null;
+function toast(msg, bad) {
+  const t = $("toast");
+  t.textContent = msg; t.className = bad ? "bad" : "";
+  t.style.display = "block";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.style.display = "none", 4000);
+}
+async function api(method, path, body) {
+  const opt = { method, headers: {} };
+  if (body !== undefined) { opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body); }
+  const r = await fetch("/api" + path, opt);
+  let data;
+  try { data = await r.json(); } catch (e) { throw new Error("lỗi server"); }
+  if (!data.ok) throw new Error(data.error || "lỗi không rõ");
+  return data;
+}
+function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function fmtTs(ts) { return ts ? new Date(ts * 1000).toLocaleString("vi-VN") : ""; }
+
+// ---------- Nav ----------
+const LOADERS = { agent: loadAgent, baitext: loadBaiText, reels: loadReels, pages: loadPages, muse: () => { pollAddmuse().catch(() => {}); return loadMuse(false); }, telegram: loadTelegram, settings: loadSettings, logs: loadLogs };
+document.querySelectorAll("#nav button").forEach(btn => btn.onclick = () => showView(btn.dataset.view));
+function showView(view) {
+  document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("active", b.dataset.view === view));
+  document.querySelectorAll("main > section").forEach(s => s.hidden = s.id !== "view-" + view);
+  localStorage.setItem("view", view);
+  (LOADERS[view] || (() => {}))().catch(e => toast(e.message, true));
+}
+showView(localStorage.getItem("view") || "baitext");
+
+// ---------- Worker bar ----------
+async function pollWorker() {
+  try {
+    const d = await api("GET", "/worker");
+    const pill = $("worker-pill"), btn = $("btn-worker");
+    pill.textContent = "Đăng bài: " + (d.worker.running ? "đang chạy" : "đã dừng");
+    pill.className = "pill" + (d.worker.running ? " run" : "");
+    btn.textContent = d.worker.running ? "Dừng" : "Chạy";
+    btn.onclick = () => api("POST", "/worker/" + (d.worker.running ? "stop" : "start"))
+      .then(pollWorker).catch(e => toast(e.message, true));
+    $("worker-current").textContent = d.worker.current ? `(#${d.worker.current.id} ${d.worker.current.stage})` : "";
+    if (d.us_now) $("clock").textContent = `Giờ Mỹ: ${d.us_now.date} ${d.us_now.time}`;
+  } catch (e) { /* im lặng, thử lại lượt sau */ }
+}
+pollWorker();
+const AUTO_REFRESH = { agent: loadAgentLog, baitext: loadBaiText, reels: loadReels, logs: loadLogs };
+setInterval(() => { pollWorker(); (AUTO_REFRESH[localStorage.getItem("view") || "baitext"] || (async () => {}))().catch(() => {}); }, 8000);
+
+// ---------- Bài text ----------
+const STATUS_LABEL = { waiting: ["chờ viết", ""], writing: ["Muse đang viết...", "wait"],
+  review: ["chờ duyệt", "wait"], queued: ["chờ đăng Facebook", "ok"],
+  posted: ["đã đăng xong", "ok"], error: ["lỗi", "danger"] };
+
+let _btFilled = "";
+function fillTopicForm(d) {
+  const key = d.pages.map(p => p.id + p.name).join("|") || "-";
+  if (_btFilled === key) return;
+  _btFilled = key;
+  $("tp-niche").value = $("tp-niche").value || d.ai_topic_niche || "";
+  $("tp-n").value = d.ai_topic_batch_size || "5";
+  $("tp-page").innerHTML = d.pages.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("")
+    || `<option value="">(chưa có Page)</option>`;
+  $("ap-enabled").checked = d.ai_autopilot_enabled;
+  $("ap-interval").value = d.ai_autopilot_interval_hours || "24";
+  if (d.ai_autopilot_page_id) $("tp-page").value = d.ai_autopilot_page_id;
+}
+async function loadBaiText() {
+  const d = await api("GET", "/bai-text");
+  $("bt-auto").checked = d.auto_approve;
+  fillTopicForm(d);
+  const rows = $("bt-rows"); rows.innerHTML = "";
+  $("bt-empty").hidden = d.items.length > 0;
+  for (const it of d.items) {
+    const [label, cls] = STATUS_LABEL[it.status] || [it.status, ""];
+    const tr = document.createElement("tr");
+    const wp = it.wp_post_url ? `<a href="${esc(it.wp_post_url)}" target="_blank">xem bài</a>`
+      : (it.wp_error ? `<span class="err">${esc(it.wp_error)}</span>` : "—");
+    const fb = it.fb_link ? `<a href="${esc(it.fb_link)}" target="_blank">xem bài</a>` : "—";
+    const slot = it.slot_date ? `${esc(it.slot_time)} ${esc(it.slot_date)}` : (it.status === "queued" ? "đăng ngay" : "—");
+    let actions = `<button data-del="${it.id}" class="danger">Xoá</button>`;
+    if (it.fb_post_id) actions += ` <button data-del-fb="${it.id}" class="danger">Xoá (cả trên FB)</button>`;
+    if (it.status === "review") actions = `<button data-approve="${it.id}" class="primary">Duyệt</button> ` + actions;
+    if (it.status === "error") actions = `<button data-retry="${it.id}">Chạy lại</button> <button data-remake="${it.id}">Viết lại từ đầu</button> ` + actions;
+    const captionCell = it.source === "ai_topic"
+      ? `✨ ${esc(it.topic)}` : esc(it.caption);
+    tr.innerHTML = `<td>#${it.id}</td><td>${esc(it.page_name)}</td>
+      <td class="cap">${captionCell}</td>
+      <td><span class="badge ${cls}">${esc(label)}</span>${it.error ? `<div class="err">${esc(it.error)}</div>` : ""}</td>
+      <td>${slot}</td>
+      <td>${wp}</td><td>${fb}</td><td>${actions}</td>`;
+    rows.appendChild(tr);
+  }
+}
+$("bt-auto").onchange = () => api("PUT", "/bai-text", { auto_approve: $("bt-auto").checked })
+  .catch(e => toast(e.message, true));
+async function saveAutopilot() {
+  try {
+    await api("PUT", "/bai-text/autopilot", {
+      enabled: $("ap-enabled").checked, interval_hours: Number($("ap-interval").value) || 24,
+      page_id: $("tp-page").value, niche: $("tp-niche").value.trim(),
+      n: Number($("tp-n").value) || 5,
+    });
+    $("ap-status").textContent = $("ap-enabled").checked ? "✅ Đã bật — tool tự chạy, không cần mở tab này nữa." : "";
+  } catch (e) {
+    $("ap-enabled").checked = false;
+    toast(e.message, true);
+  }
+}
+$("ap-enabled").onchange = saveAutopilot;
+$("ap-interval").onchange = () => { if ($("ap-enabled").checked) saveAutopilot(); };
+$("tp-go").onclick = async () => {
+  const niche = $("tp-niche").value.trim();
+  if (!niche) return toast("Chưa nhập lĩnh vực/định hướng", true);
+  if (!$("tp-page").value) return toast("Chưa có Page đích — qua tab Page thêm trước", true);
+  $("tp-status").textContent = "⏳ Muse đang nghĩ chủ đề...";
+  try {
+    const r = await api("POST", "/bai-text/topics", {
+      niche, n: Number($("tp-n").value) || 5, page_id: $("tp-page").value,
+    });
+    $("tp-status").textContent = `✅ Đã tạo ${r.n} bài, đang chờ Muse viết.`;
+    loadBaiText();
+  } catch (e) { $("tp-status").textContent = ""; toast(e.message, true); }
+};
+$("bt-refresh").onclick = () => loadBaiText().catch(e => toast(e.message, true));
+$("bt-retry-all").onclick = () => api("POST", "/bai-text/retry-all")
+  .then(d => { toast(`Đã chạy lại ${d.n} bài`); loadBaiText(); }).catch(e => toast(e.message, true));
+$("bt-rows").onclick = async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  try {
+    if (b.dataset.approve) await api("POST", `/bai-text/${b.dataset.approve}/approve`);
+    else if (b.dataset.retry) await api("POST", `/bai-text/${b.dataset.retry}/retry`);
+    else if (b.dataset.remake) await api("POST", `/bai-text/${b.dataset.remake}/remake`);
+    else if (b.dataset.delFb) {
+      if (!confirm("Xoá bài này VÀ xoá luôn bài đã đăng trên Facebook?")) return;
+      await api("DELETE", `/bai-text/${b.dataset.delFb}?fb=1`);
+    }
+    else if (b.dataset.del) { if (!confirm("Xoá bài này?")) return; await api("DELETE", `/bai-text/${b.dataset.del}`); }
+    loadBaiText();
+  } catch (err) { toast(err.message, true); }
+};
+
+// ---------- Cào bài Page ----------
+let _savingHidden = false;
+$("r-hidden").onchange = async () => {
+  const on = $("r-hidden").checked;
+  _savingHidden = true;
+  try { await api("PUT", "/settings", { scrape_headless: on ? "1" : "0" }); toast(on ? "Lần cào tới sẽ chạy ẩn." : "Lần cào tới sẽ hiện cửa sổ."); }
+  catch (e) { $("r-hidden").checked = !on; toast(e.message, true); }
+  _savingHidden = false;
+};
+async function loadReels() {
+  const d = await api("GET", "/posts");
+  if (!$("r-proxy").value) $("r-proxy").value = d.proxy || "";
+  if (!_savingHidden) $("r-hidden").checked = d.hidden;
+  $("r-job").textContent = d.job.running ? `Đang chạy: ${d.job.message}` : (d.job.error ? "Lỗi: " + d.job.error : "");
+  const rows = $("r-rows"); rows.innerHTML = "";
+  const items = $("r-sort").value === "score" ? [...d.items].sort((a, b) => (b.score || 0) - (a.score || 0)) : d.items;
+  for (const r of items) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td>${esc(r.page_name || r.page_slug)}</td>
+      <td class="cap">${esc(r.caption)} <a href="${esc(r.url)}" target="_blank" rel="noopener">mở</a></td>
+      <td>${num(r.likes)}</td><td>${num(r.comments)}</td><td>${num(r.shares)}</td><td>${r.score == null ? "—" : "×" + r.score}</td>
+      <td>${r.used ? '<span class="badge ok">đã lấy</span>' :
+        `<button data-use="${r.post_id}" data-slug="${esc(r.page_slug)}" data-cap="${encodeURIComponent(r.caption)}">Lấy làm Bài text</button>`}</td>`;
+    rows.appendChild(tr);
+  }
+}
+$("r-sort").onchange = $("r-refresh").onclick = () => loadReels().catch(e => toast(e.message, true));
+$("r-login").onclick = () => api("POST", "/posts/login", { proxy: $("r-proxy").value })
+  .then(() => toast("Đã mở cửa sổ đăng nhập — đăng nhập xong thì đóng cửa sổ đó.")).catch(e => toast(e.message, true));
+$("r-scan").onclick = () => api("POST", "/posts/scan", {
+  links: $("r-links").value, max_posts: Number($("r-max").value) || 50, proxy: $("r-proxy").value,
+}).then(() => { toast("Đã bắt đầu cào."); loadReels(); }).catch(e => toast(e.message, true));
+$("r-stop").onclick = () => api("POST", "/posts/stop").then(loadReels).catch(e => toast(e.message, true));
+$("r-clear").onclick = () => { if (confirm("Xoá hết bài đã cào?")) api("DELETE", "/posts").then(loadReels).catch(e => toast(e.message, true)); };
+$("r-rows").onclick = async e => {
+  const b = e.target.closest("button[data-use]"); if (!b) return;
+  const pages = (await api("GET", "/pages")).pages;
+  if (!pages.length) return toast("Chưa có Page nào — thêm ở tab Page trước.", true);
+  const names = pages.map((p, i) => `${i + 1}. ${p.name}`).join("\n");
+  const pick = prompt(`Đăng lại vào Page nào?\n${names}\nGõ số thứ tự:`, "1");
+  const page = pages[Number(pick) - 1];
+  if (!page) return;
+  try {
+    await api("POST", "/bai-text", {
+      page_id: page.id, post_id: b.dataset.use, page_slug: b.dataset.slug,
+      caption: decodeURIComponent(b.dataset.cap),
+    });
+    toast("Đã thêm vào Bài text."); loadReels();
+  } catch (err) { toast(err.message, true); }
+};
+
+// ---------- Page ----------
+let _groups = [], _sites = [];
+const options = (list, cur) => list.map(([v, t]) => `<option value="${v}" ${v == cur ? "selected" : ""}>${esc(t)}</option>`).join("");
+async function loadGroups() {
+  _groups = (await api("GET", "/groups")).groups;
+  $("g-rows").innerHTML = _groups.map(g => `<tr><td>${esc(g.name)}</td>
+    <td><input type="checkbox" data-co="${g.id}" ${g.co_post ? "checked" : ""}></td>
+    <td><button data-gdel="${g.id}" class="danger">Xoá</button></td></tr>`).join("")
+    || `<tr><td colspan="3" class="muted">Chưa có nhóm.</td></tr>`;
+}
+$("g-add").onclick = () => api("POST", "/groups", { name: $("g-name").value })
+  .then(() => { $("g-name").value = ""; return loadPages(); }).catch(e => toast(e.message, true));
+$("g-rows").onclick = e => {
+  const b = e.target.closest("button[data-gdel]"); if (!b) return;
+  if (confirm("Xoá nhóm này? (các Page vẫn giữ nguyên)")) api("DELETE", `/groups/${b.dataset.gdel}`).then(loadPages).catch(err => toast(err.message, true));
+};
+$("g-rows").onchange = e => {
+  const g = _groups.find(x => x.id == e.target.dataset.co);
+  if (g) api("PUT", `/groups/${g.id}`, { name: g.name, co_post: e.target.checked }).then(() => toast("Đã lưu.")).catch(err => toast(err.message, true));
+};
+async function loadPages() {
+  await loadGroups();
+  _sites = (await api("GET", "/wp/sites")).sites;
+  const d = await api("GET", "/pages");
+  const rows = $("p-rows"); rows.innerHTML = "";
+  for (const p of d.pages) {
+    const dead = p.token_state === "dead";
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td>${esc(p.name)}<div class="muted">${esc(p.content_focus || "chưa có định hướng")}</div></td><td class="mono">${esc(p.page_id)}</td>
+      <td>${dead ? `<span class="badge danger">tạm dừng — ${esc(p.token_why || "")}</span>` : '<span class="badge ok">bình thường</span>'}${p.paused ? ' <span class="badge">ngừng đăng</span>' : ""}</td>
+      <td><select data-group="${p.id}">${options([[0, "—"], ..._groups.map(g => [g.id, g.name])], p.group_id)}</select></td>
+      <td><select data-site="${p.id}">${options([[0, "Mặc định"], ..._sites.map(s => [s.id, s.url.replace(/^https?:\/\//, "")])], p.wp_site_id)}</select></td>
+      <td>
+        <button data-stats="${p.id}" data-name="${esc(p.name)}">📊 Trạng thái</button>
+        <button data-focus="${p.id}" data-cur="${esc(p.content_focus)}">Định hướng</button>
+        <button data-test="${p.id}">Kiểm tra token</button>
+        <button data-pause="${p.id}" data-on="${p.paused ? "" : 1}">${p.paused ? "Đăng lại" : "Ngừng đăng"}</button>
+        ${dead ? `<button data-heal="${p.id}">Chữa token</button> <button data-resume="${p.id}">Bỏ tạm dừng</button>` : ""}
+        <button data-del="${p.id}" class="danger">Xoá</button>
+      </td>`;
+    rows.appendChild(tr);
+  }
+}
+$("p-add").onclick = async () => {
+  try {
+    await api("POST", "/pages", {
+      name: $("p-name").value, page_id: $("p-id").value, token: $("p-token").value,
+      cookies: $("p-cookies").value, proxy: $("p-proxy").value, slot_preset: $("p-slots").value,
+    });
+    ["p-name", "p-id", "p-token", "p-cookies", "p-proxy", "p-slots"].forEach(id => $(id).value = "");
+    toast("Đã thêm Page."); loadPages();
+  } catch (e) { toast(e.message, true); }
+};
+$("p-rows").onchange = e => {
+  const t = e.target, id = t.dataset.group || t.dataset.site;
+  if (id) api("PUT", `/pages/${id}`, t.dataset.group ? { group_id: Number(t.value) } : { wp_site_id: Number(t.value) })
+    .then(() => toast("Đã lưu.")).catch(err => toast(err.message, true));
+};
+$("p-rows").onclick = async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  try {
+    if (b.dataset.stats) return openStats(b.dataset.stats, b.dataset.name);
+    if (b.dataset.focus) {
+      const v = prompt("Page này đăng nội dung gì? (Gemini dựa vào đây để phân bổ bài)", b.dataset.cur);
+      if (v !== null) { await api("PUT", `/pages/${b.dataset.focus}`, { content_focus: v }); loadPages(); }
+    } else if (b.dataset.pause) { await api("PUT", `/pages/${b.dataset.pause}`, { paused: b.dataset.on ? 1 : 0 }); loadPages();
+    } else if (b.dataset.test) {
+      const r = await api("POST", `/pages/${b.dataset.test}/test-token`);
+      toast(r.alive ? "Token còn sống." : `Token chết: ${r.why}`, !r.alive);
+    } else if (b.dataset.heal) {
+      const r = await api("POST", `/pages/${b.dataset.heal}/heal`);
+      toast(r.healed ? `Đã chữa token từ ${r.note}` : `Chưa chữa được: ${r.note}`, !r.healed);
+      loadPages();
+    } else if (b.dataset.resume) { await api("POST", `/pages/${b.dataset.resume}/resume`); loadPages(); }
+    else if (b.dataset.del) { if (!confirm("Xoá Page này?")) return; await api("DELETE", `/pages/${b.dataset.del}`); loadPages(); }
+  } catch (err) { toast(err.message, true); }
+};
+
+async function loadVias() {
+  const d = await api("GET", "/vias");
+  const rows = $("v-rows"); rows.innerHTML = "";
+  for (const v of d.vias) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td>${esc(v.name || "via #" + v.id)}</td><td>${esc(v.proxy)}</td>
+      <td><button data-del="${v.id}" class="danger">Xoá</button></td>`;
+    rows.appendChild(tr);
+  }
+}
+$("v-add").onclick = () => api("POST", "/vias", { lines: $("v-lines").value })
+  .then(d => { toast(`Đã thêm ${d.added} via.`); $("v-lines").value = ""; loadVias(); }).catch(e => toast(e.message, true));
+$("v-scan").onclick = () => api("POST", "/vias/scan").then(() => toast("Đang quét...")).catch(e => toast(e.message, true));
+$("v-rows").onclick = e => {
+  const b = e.target.closest("button[data-del]"); if (!b) return;
+  if (!confirm("Xoá via này?")) return;
+  api("DELETE", `/vias/${b.dataset.del}`).then(loadVias).catch(err => toast(err.message, true));
+};
+
+// ---------- Tài khoản Muse ----------
+let _museTried = false;
+async function loadMuse(reload) {
+  let d = await api("GET", "/muse2api");
+  if (d.muse2api.found && !d.muse2api.running && !_museTried) {
+    _museTried = true;
+    $("muse-status").textContent = "⏳ Đang bật muse2api…";
+    d = await api("POST", "/muse2api/start", {});
+  }
+  const m = d.muse2api;
+  $("muse-status").textContent = d.start_error ? "❌ " + d.start_error
+    : !m.found ? "❌ Không thấy thư mục muse2api cạnh tool"
+    : !m.running ? "⏳ muse2api chưa chạy — đợi chút rồi bấm Tải lại"
+    : m.other_copy ? "❌ Cổng đang do một bản muse2api khác chạy"
+    : (m.accounts ? `✅ Đang chạy — ${m.accounts} acc Muse` : "✅ Đang chạy — chưa có acc Muse nào, thêm ở khung bên dưới");
+  const base = m.running && !m.other_copy ? m.base_url : "";
+  const frame = $("m2a");
+  if (!base) $("muse-box").innerHTML = "";
+  else if (!frame || reload) $("muse-box").innerHTML = `<iframe id="m2a" allow="clipboard-read; clipboard-write" src="${esc(base)}/admin?theme=light"></iframe>`;
+}
+$("muse-reload").onclick = () => pollAddmuse().then(() => loadMuse(true)).catch(e => toast(e.message, true));
+
+let _amTimer = 0;
+async function pollAddmuse() {
+  clearTimeout(_amTimer);
+  const d = await api("GET", "/muse2api/addmuse");
+  const job = d.job || {};
+  $("am-status").textContent = job.running ? (job.message || "đang chạy...") :
+    (job.error ? "❌ " + job.error : (job.message || ""));
+  const box = $("am-log");
+  box.hidden = !job.log;
+  if (box.textContent !== job.log) { box.textContent = job.log || ""; box.scrollTop = box.scrollHeight; }
+  if (job.running) _amTimer = setTimeout(() => pollAddmuse().catch(() => {}), 2000);
+}
+$("am-hidden").checked = localStorage.getItem("amHidden") === "1";
+$("am-hidden").onchange = () => localStorage.setItem("amHidden", $("am-hidden").checked ? "1" : "0");
+$("am-upload").onclick = async () => {
+  const file = $("am-file").files[0];
+  if (!file) return toast("Chưa chọn file .txt", true);
+  const content = await file.text();
+  try {
+    await api("POST", "/muse2api/addmuse", { content, hidden: $("am-hidden").checked });
+    toast("Đã bắt đầu đăng nhập — xem tiến trình bên dưới.");
+    pollAddmuse();
+  } catch (e) { toast(e.message, true); }
+};
+$("am-retry").onclick = async () => {
+  try { await api("POST", "/muse2api/museretry", { hidden: $("am-hidden").checked }); toast("Đang thử đăng nhập lại acc lỗi..."); pollAddmuse(); }
+  catch (e) { toast(e.message, true); }
+};
+
+// ---------- Trạng thái Page ----------
+let _st = null;
+const num = v => v == null ? "—" : Number(v).toLocaleString("vi-VN");
+async function openStats(id, name) {
+  _st = { id, posts: [] };
+  $("st-name").textContent = name; $("st-text").textContent = "";
+  $("st-dlg").showModal();
+  const d = await loadStats();
+  if (!d.refreshing && Date.now() / 1000 - d.ts > 900) await refreshStats();
+}
+async function loadStats() {
+  const id = _st.id, d = await api("GET", `/pages/${id}/stats`);
+  if (_st.id === id) { Object.assign(_st, d); paintStats(); }
+  return d;
+}
+async function refreshStats() {
+  const id = _st.id;
+  await api("POST", `/pages/${id}/stats`, {});
+  const before = _st.ts;
+  let d = await loadStats();
+  while (d.refreshing && $("st-dlg").open && _st.id === id) {
+    await new Promise(r => setTimeout(r, 3000));
+    d = await loadStats();
+  }
+  if (!d.refreshing && d.ts === before) toast("Không lấy được số liệu — xem tab Nhật ký.", true);
+}
+function paintStats() {
+  const s = _st.page || {};
+  const net = s.follows28 != null && s.unfollows28 != null ? s.follows28 - s.unfollows28 : null;
+  $("st-time").textContent = (_st.ts ? "cập nhật " + fmtTs(_st.ts) : "chưa có số liệu") + (_st.refreshing ? " · đang lấy…" : "");
+  $("st-tiles").innerHTML = [["Người theo dõi", s.followers], ["Lượt xem (28 ngày)", s.views28], ["Người xem (28 ngày)", s.viewers28],
+    ["Tương tác (28 ngày)", s.engage28], ["Follow mới (28 ngày)", s.follows28], ["Bỏ theo dõi (28 ngày)", s.unfollows28],
+    ["Tăng ròng (28 ngày)", net], ["Lượt vào trang (28 ngày)", s.visits28], ["Lượt xem video (28 ngày)", s.videoviews28]]
+    .map(([l, v]) => `<div class="tile"><b>${num(v)}</b><span class="muted">${l}</span></div>`).join("");
+  const by = $("st-by").value, since = Date.now() / 1000 - Number($("st-days").value) * 86400;
+  const top = _st.posts.filter(p => p.ts >= since).sort((a, b) => (b.stats?.[by] || 0) - (a.stats?.[by] || 0)).slice(0, 10);
+  $("st-rows").innerHTML = top.map((p, i) => { const t = p.stats || {}; return `<tr><td>${i + 1}</td>
+    <td><a href="${esc(p.link)}" target="_blank" rel="noopener">${esc((p.text || "(không có chữ)").slice(0, 110))}</a></td><td>${fmtTs(p.ts)}</td>
+    ${[t.views, t.viewers, t.reactions, t.comments, t.shares, t.clicks].map(v => `<td>${num(v)}</td>`).join("")}</tr>`; }).join("")
+    || `<tr><td colspan="9" class="muted">Chưa có bài nào trong khoảng này.</td></tr>`;
+}
+$("st-days").onchange = $("st-by").onchange = paintStats;
+$("st-close").onclick = () => $("st-dlg").close();
+$("st-refresh").onclick = () => refreshStats().catch(e => toast(e.message, true));
+$("st-ai").onclick = async () => {
+  const id = _st.id;
+  $("st-text").textContent = "Gemini đang phân tích…";
+  let text;
+  try { text = (await api("POST", `/pages/${id}/stats/analyze`, {})).text; } catch (e) { text = "❌ " + e.message; }
+  if (_st.id === id) $("st-text").textContent = text;
+};
+
+// ---------- AI Agent ----------
+let _agBusy = false;
+async function loadAgent() {
+  const d = await api("GET", "/agent/settings");
+  $("ag-key").value = ""; $("ag-key").placeholder = d.has_key ? "đã lưu — để trống là giữ nguyên" : "dán key từ aistudio.google.com";
+  $("ag-model").value = d.model; $("ag-interval").value = d.interval_hours;
+  $("ag-enabled").checked = d.enabled; $("ag-memory").value = d.memory;
+  await Promise.all([loadAgentLog(), loadSkills()]);
+}
+let _cmds = [];
+async function loadSkills() {
+  const d = await api("GET", "/agent/skills");
+  _cmds = d.commands;
+  $("ag-cmds").innerHTML = d.commands.map(c => `<tr><td><b>${esc(c.name)}</b><div class="muted">${esc(c.description)}</div></td>
+    <td style="white-space:pre-wrap">${esc(c.steps)}</td><td>${c.uses}</td>
+    <td><button data-cedit="${esc(c.name)}">Sửa</button> <button data-cdel="${esc(c.name)}" class="danger">Xoá</button></td></tr>`).join("")
+    || `<tr><td colspan="4" class="muted">Chưa học lệnh nào.</td></tr>`;
+  $("ag-scheds").innerHTML = d.schedules.map(s => `<tr><td>${esc(s.command)}</td><td>${s.enabled ? fmtTs(s.next_run) : "đang tắt"}</td>
+    <td class="muted">${s.last_run ? fmtTs(s.last_run) + " — " + esc(s.last_result.slice(0, 200)) : "chưa chạy"}</td>
+    <td><button data-stog="${s.id}" data-on="${s.enabled ? "" : 1}">${s.enabled ? "Tắt" : "Bật"}</button> <button data-sdel="${s.id}" class="danger">Xoá</button></td></tr>`).join("")
+    || `<tr><td colspan="4" class="muted">Chưa có lịch nào.</td></tr>`;
+  $("ag-tools-sum").textContent = `Gemini làm được những gì (${d.tools.length} lệnh có sẵn)`;
+  $("ag-tools").innerHTML = d.tools.map(t => `<div style="margin-bottom:4px"><code>${esc(t.name)}</code> <span class="muted">${esc(t.description)}</span></div>`).join("");
+}
+$("view-agent").addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const { cedit, cdel, stog, sdel, on } = b.dataset;
+  try {
+    if (cedit) {
+      const c = _cmds.find(x => x.name === cedit), steps = prompt(`Các bước của lệnh "${cedit}":`, c.steps);
+      if (steps === null) return;
+      await api("PUT", `/agent/commands/${encodeURIComponent(cedit)}`, { description: c.description, steps });
+    } else if (cdel) { if (!confirm(`Xoá lệnh "${cdel}"?`)) return; await api("DELETE", `/agent/commands/${encodeURIComponent(cdel)}`); }
+    else if (stog) await api("PUT", `/agent/schedules/${stog}`, { enabled: !!on });
+    else if (sdel) { if (!confirm("Xoá lịch này?")) return; await api("DELETE", `/agent/schedules/${sdel}`); }
+    else return;
+    loadSkills();
+  } catch (err) { toast(err.message, true); }
+});
+async function loadAgentLog() {
+  if (_agBusy) return;
+  const d = await api("GET", "/agent/messages"), box = $("ag-log");
+  const html = d.messages.map(m => `<div class="msg ${m.role === "user" ? "user" : ""}" title="${fmtTs(m.created_at)}">${esc(m.content)}</div>`).join("")
+    || `<span class="muted">Chưa có tin nhắn. Chat ở đây hoặc nhắn bot Telegram, chung 1 cuộc hội thoại.</span>`;
+  if (!_agBusy && box.dataset.html !== html) { box.innerHTML = box.dataset.html = html; box.scrollTop = box.scrollHeight; }
+}
+$("ag-send").onclick = async () => {
+  const text = $("ag-text").value.trim();
+  if (!text || _agBusy) return;
+  _agBusy = true; $("ag-send").disabled = true; $("ag-busy").textContent = "Gemini đang làm…"; $("ag-text").value = "";
+  const t0 = Date.now(), tick = setInterval(() => $("ag-busy").textContent = `Gemini đang làm… ${Math.round((Date.now() - t0) / 1000)}s`, 1000);
+  $("ag-log").insertAdjacentHTML("beforeend", `<div class="msg user">${esc(text)}</div>`);
+  $("ag-log").scrollTop = $("ag-log").scrollHeight; $("ag-log").dataset.html = "";
+  try { await api("POST", "/agent/chat", { text }); } catch (e) { $("ag-text").value = text; toast(e.message, true); }
+  clearInterval(tick);
+  _agBusy = false; $("ag-send").disabled = false; $("ag-busy").textContent = "";
+  loadAgentLog().catch(() => {}); loadSkills().catch(() => {});
+};
+$("ag-text").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("ag-send").click(); } };
+$("ag-clear").onclick = () => { if (confirm("Xoá hội thoại? Ghi chú dài hạn vẫn giữ.")) api("DELETE", "/agent/messages").then(loadAgentLog).catch(e => toast(e.message, true)); };
+$("ag-save").onclick = () => api("PUT", "/agent/settings", {
+  api_key: $("ag-key").value, model: $("ag-model").value, interval_hours: $("ag-interval").value,
+  enabled: $("ag-enabled").checked, memory: $("ag-memory").value,
+}).then(() => { toast("Đã lưu."); loadAgent(); }).catch(e => toast(e.message, true));
+$("ag-test").onclick = () => api("POST", "/agent/settings/test", { api_key: $("ag-key").value, model: $("ag-model").value })
+  .then(() => toast("Gemini kết nối được.")).catch(e => toast(e.message, true));
+
+// ---------- Telegram ----------
+async function loadTelegram() {
+  const d = await api("GET", "/telegram");
+  $("tg-enabled").checked = d.enabled;
+  $("tg-token").value = d.bot_token || "";
+  $("tg-chat").value = d.chat_id || "";
+}
+$("tg-detect").onclick = async () => {
+  try {
+    const r = await api("POST", "/telegram/detect", { bot_token: $("tg-token").value });
+    $("tg-chat").value = r.chat_id;
+    toast("Đã dò được Chat ID.");
+  } catch (e) { toast(e.message, true); }
+};
+$("tg-test").onclick = () => api("POST", "/telegram/test", {
+  bot_token: $("tg-token").value, chat_id: $("tg-chat").value,
+}).then(() => toast("Đã gửi thử — kiểm tra Telegram.")).catch(e => toast(e.message, true));
+$("tg-save").onclick = () => api("PUT", "/telegram", {
+  enabled: $("tg-enabled").checked, bot_token: $("tg-token").value, chat_id: $("tg-chat").value,
+}).then(() => toast("Đã lưu.")).catch(e => toast(e.message, true));
+
+// ---------- Cài đặt ----------
+let _up = null;
+function showUpdate(u) {
+  _up = u;
+  $("up-badge").hidden = !u.available;
+  $("up-apply").hidden = !u.available;
+  $("up-info").textContent = `Bản ${u.version}` + (u.updated_at ? ` · cập nhật ${fmtTs(u.updated_at)}` : "") + (u.repo ? ` · ${u.repo}` : " · chưa đặt repo GitHub")
+    + (u.available ? ` → có bản mới${u.remote_version ? " " + u.remote_version : ""} (${u.changed.length} file)` : (u.checked_at ? " · đang là bản mới nhất" : ""));
+  $("up-detail").textContent = u.error ? "Lỗi: " + u.error : (u.available ? (u.remote_notes || u.changed.slice(0, 8).join(", ")) : "");
+}
+$("up-badge").onclick = () => document.querySelector('[data-view=settings]').click();
+$("up-check").onclick = async () => {
+  $("up-info").textContent = "Đang hỏi GitHub…";
+  try { showUpdate((await api("POST", "/update/check")).update); } catch (e) { toast(e.message, true); }
+};
+$("up-apply").onclick = async () => {
+  if (!confirm(`Cập nhật ${_up.changed.length} file và mở lại tool? Việc đang chạy sẽ dừng vài giây. Dữ liệu của bạn được giữ nguyên.`)) return;
+  try {
+    await api("POST", "/update/apply");
+    $("up-info").textContent = "Đã cập nhật, đang mở lại… (cửa sổ đen sẽ tự chạy lại; nếu nó dừng thì mở lại bằng file .bat)";
+    const t = setInterval(async () => { try { await fetch("/api/update"); clearInterval(t); setTimeout(() => location.reload(), 1500); } catch (e) {} }, 2000);
+  } catch (e) { toast(e.message, true); }
+};
+async function pollUpdate() { try { showUpdate((await api("GET", "/update")).update); } catch (e) {} }
+setTimeout(pollUpdate, 1500); setInterval(pollUpdate, 600000);
+async function loadSettings() {
+  pollUpdate();
+  const s = (await api("GET", "/settings")).settings;
+  $("s-wp-url").value = s.wp_url || "";
+  $("s-wp-user").value = s.wp_user || "";
+  $("s-wp-app-password").value = s.wp_app_password || "";
+  $("s-wp-status").value = s.wp_status || "publish";
+  $("s-wp-proxy").value = s.wp_proxy || "";
+  $("s-wp-protocol").value = s.wp_proxy_protocol || "http";
+  $("s-wp-category").value = s.wp_category || "";
+  $("s-lc-on").checked = s.wp_link_comment_enabled === "1";
+  $("s-lc-text").value = s.wp_link_comment_text || "";
+  await loadSites();
+  $("s-wp-prompt").value = s.wp_write_prompt || "";
+  $("s-tz").value = s.us_tz || "";
+  $("s-jitter").value = s.slot_jitter_minutes || "";
+  $("s-batch").value = s.bai_text_batch_size || "";
+  $("s-cooldown").value = s.bai_text_batch_cooldown_seconds || "";
+}
+$("s-wp-test").onclick = async () => {
+  $("s-wp-result").textContent = "đang kiểm tra...";
+  try {
+    const r = await api("POST", "/wp/test", {
+      url: $("s-wp-url").value, user: $("s-wp-user").value, app_password: $("s-wp-app-password").value,
+      proxy: $("s-wp-proxy").value, protocol: $("s-wp-protocol").value, category: $("s-wp-category").value,
+    });
+    $("s-wp-result").textContent = "OK — đăng nhập được: " + r.name;
+  } catch (e) { $("s-wp-result").textContent = ""; toast(e.message, true); }
+};
+$("s-save").onclick = () => api("PUT", "/settings", {
+  wp_url: $("s-wp-url").value, wp_user: $("s-wp-user").value, wp_app_password: $("s-wp-app-password").value,
+  wp_status: $("s-wp-status").value, wp_write_prompt: $("s-wp-prompt").value,
+  wp_proxy: $("s-wp-proxy").value, wp_proxy_protocol: $("s-wp-protocol").value, wp_category: $("s-wp-category").value,
+  wp_link_comment_enabled: $("s-lc-on").checked ? "1" : "0", wp_link_comment_text: $("s-lc-text").value,
+  us_tz: $("s-tz").value, slot_jitter_minutes: $("s-jitter").value,
+  bai_text_batch_size: $("s-batch").value, bai_text_batch_cooldown_seconds: $("s-cooldown").value,
+}).then(() => toast("Đã lưu.")).catch(e => toast(e.message, true));
+
+const WS_FIELDS = ["url", "user", "app_password", "status", "proxy", "protocol", "category"];
+let _wsId = 0;
+const wsForm = () => Object.fromEntries(WS_FIELDS.map(k => [k, $("ws-" + k).value]));
+function wsEdit(site) {
+  _wsId = site ? site.id : 0;
+  WS_FIELDS.forEach(k => $("ws-" + k).value = site ? site[k] : (k === "status" ? "publish" : k === "protocol" ? "http" : ""));
+  $("ws-save").textContent = site ? "Lưu thay đổi" : "+ Thêm site";
+  $("ws-new").hidden = !site;
+}
+async function loadSites() {
+  _sites = (await api("GET", "/wp/sites")).sites;
+  $("ws-rows").innerHTML = _sites.map(s => `<tr><td>${esc(s.url)}</td><td>${esc(s.user)}</td>
+    <td><button data-wsedit="${s.id}">Sửa</button> <button data-wsdel="${s.id}" class="danger">Xoá</button></td></tr>`).join("")
+    || `<tr><td colspan="3" class="muted">Chỉ đang dùng site mặc định.</td></tr>`;
+}
+$("ws-new").onclick = () => wsEdit(null);
+$("ws-save").onclick = () => api(_wsId ? "PUT" : "POST", _wsId ? `/wp/sites/${_wsId}` : "/wp/sites", wsForm())
+  .then(() => { wsEdit(null); toast("Đã lưu site."); return loadSites(); }).catch(e => toast(e.message, true));
+$("ws-test").onclick = () => api("POST", "/wp/test", wsForm())
+  .then(r => toast("OK — đăng nhập được: " + r.name)).catch(e => toast(e.message, true));
+$("ws-rows").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.wsedit) wsEdit(_sites.find(s => s.id == b.dataset.wsedit));
+  else if (confirm("Xoá site này? Page đang dùng sẽ về site mặc định."))
+    api("DELETE", `/wp/sites/${b.dataset.wsdel}`).then(loadSites).catch(err => toast(err.message, true));
+};
+
+// ---------- Nhật ký ----------
+async function loadLogs() {
+  const d = await api("GET", "/logs");
+  $("logs").innerHTML = d.logs.map(l =>
+    `<div class="lv-${esc(l.level)}">[${fmtTs(l.ts)}] ${esc(l.msg)}</div>`).join("");
+}
+$("log-refresh").onclick = () => loadLogs().catch(e => toast(e.message, true));
+$("log-clear").onclick = () => { if (confirm("Xoá hết nhật ký?")) api("DELETE", "/logs").then(loadLogs).catch(e => toast(e.message, true)); };
+
+// nạp via ngay (dùng ở tab Page)
+loadVias().catch(() => {});
+</script>
+</body>
+</html>
