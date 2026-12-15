@@ -1160,7 +1160,7 @@ function showUpdate(u) {
   _up = u;
   $("up-badge").hidden = !u.available;
   $("up-apply").hidden = !u.available;
-  $("up-info").textContent = `Bản ${u.version}` + (u.updated_at ? ` · cập nhật ${fmtTs(u.updated_at)}` : "") + (u.repo ? ` · ${u.repo}` : " · chưa đặt repo GitHub")
+  $("up-info").textContent = `Bản ${u.version}` + (u.updated_at ? ` · cập nhật ${fmtTs(u.updated_at)}` : "")
     + (u.available ? ` → có bản mới${u.remote_version ? " " + u.remote_version : ""} (${u.changed.length} file)` : (u.checked_at ? " · đang là bản mới nhất" : ""));
   $("up-detail").textContent = u.error ? "Lỗi: " + u.error : (u.available ? (u.remote_notes || u.changed.slice(0, 8).join(", ")) : "");
 }
