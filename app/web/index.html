@@ -162,7 +162,7 @@
         <button id="bt-refresh">↻ Tải lại</button>
       </div>
       <table>
-        <thead><tr><th>#</th><th>Page</th><th>Caption gốc / Chủ đề</th><th>Trạng thái</th><th>Giờ đăng FB</th><th>WordPress</th><th>Facebook</th><th></th></tr></thead>
+        <thead><tr><th>#</th><th>Page</th><th>Caption gốc / Chủ đề</th><th>Trạng thái</th><th>Giờ đăng FB</th><th>Link bài</th><th></th></tr></thead>
         <tbody id="bt-rows"></tbody>
       </table>
       <p id="bt-empty" class="muted" hidden>Chưa có bài nào. Lấy từ tab Cào bài Page.</p>
@@ -443,6 +443,7 @@ function fillTopicForm(d) {
   $("ap-interval").value = d.ai_autopilot_interval_hours || "24";
   if (d.ai_autopilot_page_id) $("tp-page").value = d.ai_autopilot_page_id;
 }
+const _capOpen = new Set();
 async function loadBaiText() {
   const d = await api("GET", "/bai-text");
   $("bt-auto").checked = d.auto_approve;
@@ -452,9 +453,9 @@ async function loadBaiText() {
   for (const it of d.items) {
     const [label, cls] = STATUS_LABEL[it.status] || [it.status, ""];
     const tr = document.createElement("tr");
-    const wp = it.wp_post_url ? `<a href="${esc(it.wp_post_url)}" target="_blank">xem bài</a>`
-      : (it.wp_error ? `<span class="err">${esc(it.wp_error)}</span>` : "—");
-    const fb = it.fb_link ? `<a href="${esc(it.fb_link)}" target="_blank">xem bài</a>` : "—";
+    const wp = it.wp_post_url ? `<button data-link="${esc(it.wp_post_url)}">Xem bài WP</button>`
+      : (it.wp_error ? `<span class="err">${esc(it.wp_error)}</span>` : "");
+    const fb = it.fb_link ? `<button data-link="${esc(it.fb_link)}">Xem bài FB</button>` : "";
     const slot = it.slot_date ? `${esc(it.slot_time)} ${esc(it.slot_date)}` : (it.status === "queued" ? "đăng ngay" : "—");
     let actions = `<button data-del="${it.id}" class="danger">Xoá</button>`;
     if (it.fb_post_id) actions += ` <button data-del-fb="${it.id}" class="danger">Xoá (cả trên FB)</button>`;
@@ -463,10 +464,11 @@ async function loadBaiText() {
     const captionCell = it.source === "ai_topic"
       ? `✨ ${esc(it.topic)}` : esc(it.caption);
     tr.innerHTML = `<td>#${it.id}</td><td>${esc(it.page_name)}</td>
-      <td class="cap">${captionCell}</td>
+      <td><div class="cap-text${_capOpen.has("b" + it.id) ? " open" : ""}">${captionCell}</div>${(it.caption || it.topic || "").length > 180
+        ? `<button class="mini" data-tog="b${it.id}">${_capOpen.has("b" + it.id) ? "Thu gọn" : "Mở rộng"}</button>` : ""}</td>
       <td><span class="badge ${cls}">${esc(label)}</span>${it.error ? `<div class="err">${esc(it.error)}</div>` : ""}</td>
       <td>${slot}</td>
-      <td>${wp}</td><td>${fb}</td><td>${actions}</td>`;
+      <td><div class="acts">${wp}${fb}</div></td><td>${actions}</td>`;
     rows.appendChild(tr);
   }
 }
@@ -505,6 +507,8 @@ $("bt-retry-all").onclick = () => api("POST", "/bai-text/retry-all")
   .then(d => { toast(`Đã chạy lại ${d.n} bài`); loadBaiText(); }).catch(e => toast(e.message, true));
 $("bt-rows").onclick = async e => {
   const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.tog) { _capOpen.has(b.dataset.tog) ? _capOpen.delete(b.dataset.tog) : _capOpen.add(b.dataset.tog); return loadBaiText().catch(() => {}); }
+  if (b.dataset.link) { if (/^https?:\/\//.test(b.dataset.link)) window.open(b.dataset.link, "_blank", "noopener"); return; }
   try {
     if (b.dataset.approve) await api("POST", `/bai-text/${b.dataset.approve}/approve`);
     else if (b.dataset.retry) await api("POST", `/bai-text/${b.dataset.retry}/retry`);
@@ -520,7 +524,6 @@ $("bt-rows").onclick = async e => {
 
 // ---------- Cào bài Page ----------
 let _savingHidden = false;
-const _capOpen = new Set();
 $("r-hidden").onchange = async () => {
   const on = $("r-hidden").checked;
   _savingHidden = true;
