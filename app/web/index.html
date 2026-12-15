@@ -54,6 +54,11 @@
   .cap-text.open { display: block; max-height: 480px; overflow: auto; }
   .stats { display: grid; grid-template-columns: auto auto auto auto; gap: 0 10px; font-size: 12px; white-space: nowrap; }
   .stats b { text-align: right; font-weight: 600; }
+  .sub { border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-top: 18px; }
+  .sub h4 { margin: 0 0 12px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+  .sub > summary { cursor: pointer; }
+  .opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px 24px; align-items: center; }
+  #rv-rows td { padding: 10px 8px; vertical-align: middle; }
   .acts { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
   button.mini { padding: 2px 8px; font-size: 12px; margin-top: 4px; }
   #logs { max-height: 65vh; overflow: auto; font-family: Consolas, monospace; font-size: 12px; white-space: pre-wrap; }
@@ -176,44 +181,56 @@
     <div class="card">
       <h3>Bảng điều khiển cào Page</h3>
       <p class="muted">Chỉ cào bài chữ, không cào Reel/video. Không ra bài: xem <code>data/debug/</code>.</p>
+      <label>Page cần cào</label>
       <textarea id="r-links" rows="3" placeholder="Link hoặc slug Page, mỗi dòng 1 Page&#10;vd: https://www.facebook.com/lowkeymachado"></textarea>
-      <div class="row" style="margin-top:10px">
-        <label class="inline" style="margin:0">Bài tối đa/Page <input id="r-max" type="number" value="50" min="1" style="width:80px"></label>
-        <label class="inline" style="margin:0"><input type="checkbox" id="r-block"> Tắt load ảnh/video/font</label>
-        <label class="inline" style="margin:0" title="Cửa sổ nằm ngoài màn hình"><input type="checkbox" id="r-hidden"> Chạy ẩn</label>
-        <label class="inline" style="margin:0" title="Bỏ bài cũ khỏi trang khi cuộn"><input type="checkbox" id="r-trim"> Dọn DOM cũ (nhanh hơn)</label>
-      </div>
-      <div class="row">
-        <label class="inline" style="margin:0">Số Page chạy cùng lúc <input id="r-conc" type="number" min="1" max="5" style="width:70px"></label>
-        <button class="primary" id="r-scan">Bắt đầu cào</button>
-        <button id="r-stop">Dừng</button>
+      <div class="row" style="margin-top:14px;gap:14px">
+        <label class="inline">Bài tối đa mỗi Page <input id="r-max" type="number" value="50" min="1" style="width:90px"></label>
+        <button class="primary" id="r-scan" style="padding:8px 22px">Bắt đầu cào</button>
+        <button id="r-stop" style="padding:8px 18px">Dừng</button>
         <span id="r-job" class="muted"></span>
       </div>
-      <div class="row">
-        <button id="r-login">Mở trình duyệt đăng nhập Facebook (lưu profile)</button>
-        <button class="danger" id="r-logout">Xoá dữ liệu đăng nhập chính</button>
+
+      <div class="sub">
+        <h4>Tốc độ &amp; kiểu chạy</h4>
+        <div class="opts">
+          <label class="inline"><input type="checkbox" id="r-block"> Tắt load ảnh/video/font</label>
+          <label class="inline" title="Cửa sổ nằm ngoài màn hình"><input type="checkbox" id="r-hidden"> Chạy ẩn</label>
+          <label class="inline" title="Bỏ bài cũ khỏi trang khi cuộn"><input type="checkbox" id="r-trim"> Dọn DOM cũ (nhanh hơn)</label>
+          <label class="inline">Số Page chạy cùng lúc <input id="r-conc" type="number" min="1" max="5" style="width:70px"></label>
+        </div>
       </div>
-      <div class="grid" style="margin-top:8px">
-        <div><label>Proxy chung (trống = chạy thẳng)</label><input id="r-proxy" placeholder="host:port:user:pass hoặc socks5://user:pass@host:port"></div>
-        <div><label>Tự gia hạn phiên mỗi (giờ, 0 = tắt)</label><input id="r-keep" type="number" min="0" max="720" style="width:90px"></div>
+
+      <div class="sub">
+        <h4>Tài khoản Facebook dùng để cào</h4>
+        <div class="grid">
+          <div><label>Proxy chung (trống = chạy thẳng)</label><input id="r-proxy" placeholder="host:port:user:pass hoặc socks5://user:pass@host:port"></div>
+          <div><label>Tự gia hạn phiên mỗi (giờ, 0 = tắt)</label><input id="r-keep" type="number" min="0" max="720" style="width:120px"></div>
+        </div>
+        <div class="row" style="gap:12px">
+          <button id="r-login">Mở trình duyệt đăng nhập Facebook (lưu profile)</button>
+          <button class="danger" id="r-logout">Xoá dữ liệu đăng nhập chính</button>
+        </div>
+        <p class="muted" id="r-main-info" style="margin-top:10px"></p>
       </div>
-      <p class="muted" id="r-main-info"></p>
-      <details open style="margin-top:8px">
+
+      <details open class="sub">
         <summary><b>Kho via</b> — mỗi via chạy 1 luồng</summary>
-        <p class="muted">Mỗi via có profile riêng; via bị văng thì tạm ngưng, via khác chạy tiếp.</p>
+        <p class="muted" style="margin-top:8px">Mỗi via có profile riêng; via bị văng thì tạm ngưng, via khác chạy tiếp.</p>
         <label class="inline"><input type="checkbox" id="r-usemain"> Dùng cả profile chính làm 1 luồng (bỏ tick nếu đó là nick quan trọng)</label>
-        <table><tbody id="rv-rows"></tbody></table>
-        <div class="grid" style="margin-top:8px">
+        <table style="margin-top:10px"><tbody id="rv-rows"></tbody></table>
+        <h4 style="margin-top:16px">Thêm via mới</h4>
+        <div class="grid">
           <div><input id="rv-name" placeholder="Tên via (trống = tự đặt)"></div>
           <div><input id="rv-proxy" placeholder="Proxy riêng (trống = proxy chung)"></div>
         </div>
-        <textarea id="rv-cookie" rows="2" style="margin-top:8px" placeholder="Cookie của via (không bắt buộc; có thì nạp cookie, không thì đăng nhập tay)"></textarea>
-        <div class="row"><button class="primary" id="rv-addlogin">+ Thêm via và đăng nhập</button><button id="rv-add">Chỉ thêm via</button></div>
+        <textarea id="rv-cookie" rows="2" placeholder="Cookie của via (không bắt buộc; có thì nạp cookie, không thì đăng nhập tay)"></textarea>
+        <div class="row" style="margin-top:10px;gap:12px"><button class="primary" id="rv-addlogin">+ Thêm via và đăng nhập</button><button id="rv-add">Chỉ thêm via</button></div>
       </details>
-      <details style="margin-top:8px">
+
+      <details class="sub">
         <summary><b>Cookie cho profile chính</b> (không áp dụng cho kho via)</summary>
-        <textarea id="r-cookie" rows="3" placeholder="Dán nội dung www.facebook.com_cookies.json hoặc chuỗi c_user=...; xs=...;"></textarea>
-        <div class="row"><button id="r-cookie-save">Nạp cookie vào profile chính</button></div>
+        <textarea id="r-cookie" rows="3" style="margin-top:8px" placeholder="Dán nội dung www.facebook.com_cookies.json hoặc chuỗi c_user=...; xs=...;"></textarea>
+        <div class="row" style="margin-top:10px"><button id="r-cookie-save">Nạp cookie vào profile chính</button></div>
       </details>
     </div>
     <div class="card">
